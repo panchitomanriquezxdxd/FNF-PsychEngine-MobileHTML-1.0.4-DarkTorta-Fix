@@ -43,6 +43,9 @@ import flixel.input.gamepad.FlxGamepadInputID;
 
 import haxe.Json;
 import mobile.psychlua.Functions;
+#if (html5 && MODS_ALLOWED)
+import backend.web.WebFS;
+#end
 
 class FunkinLua {
 	public var lua:State = null;
@@ -212,10 +215,24 @@ class FunkinLua {
 		//
 		Lua_helper.add_callback(lua, "getRunningScripts", function() {
 			var runningScripts:Array<String> = [];
+			if(game == null || game.luaArray == null) return runningScripts;
 			for (script in game.luaArray)
-				runningScripts.push(script.scriptName);
+				if(script != null && !script.closed) runningScripts.push(script.scriptName);
 
 			return runningScripts;
+		});
+
+		// Script/mod path helpers for portable mods and Lua tooling.
+		Lua_helper.add_callback(lua, "getScriptPath", function(scriptFile:String, ?ext:String = '.lua') {
+			return findScript(scriptFile, ext);
+		});
+		Lua_helper.add_callback(lua, "getModPath", function(?modName:String = null) {
+			#if MODS_ALLOWED
+			if(modName == null || modName.length == 0) modName = this.modFolder;
+			if(modName == null || modName.length == 0) modName = Mods.currentModDirectory;
+			if(modName != null && modName.length > 0) return Paths.mods(modName + '/');
+			#end
+			return null;
 		});
 
 		addLocalCallback("setOnScripts", function(varName:String, arg:Dynamic, ?ignoreSelf:Bool = false, ?exclusions:Array<String> = null) {
@@ -1757,23 +1774,27 @@ class FunkinLua {
 
 	function findScript(scriptFile:String, ext:String = '.lua')
 	{
-		if(!scriptFile.endsWith(ext)) scriptFile += ext;
-		var path:String = Paths.getPath(scriptFile, TEXT);
-		#if MODS_ALLOWED
-		if(FileSystem.exists(path))
-		#else
-		if(Assets.exists(path, TEXT))
-		#end
+		if(scriptFile == null) return null;
+		scriptFile = StringTools.trim(StringTools.replace(scriptFile, '\\', '/'));
+		if(scriptFile.length == 0) return null;
+		while(scriptFile.startsWith('./')) scriptFile = scriptFile.substr(2);
+		if(ext == null || ext.length == 0) ext = '.lua';
+		if(!scriptFile.toLowerCase().endsWith(ext.toLowerCase())) scriptFile += ext;
+
+		// Resolve through the normal asset/mod priority first, then accept an explicit path.
+		var candidates:Array<String> = [Paths.getPath(scriptFile, TEXT)];
+		if(!candidates.contains(scriptFile)) candidates.push(scriptFile);
+		for(path in candidates)
 		{
-			return path;
-		}
-		#if MODS_ALLOWED
-		else if(FileSystem.exists(scriptFile))
-		#else
-		else if(Assets.exists(scriptFile, TEXT))
-		#end
-		{
-			return scriptFile;
+			#if MODS_ALLOWED
+			var found:Bool = FileSystem.exists(path);
+				#if (html5 && MODS_ALLOWED)
+				if(!found) found = WebFS.exists(path);
+				#end
+			if(found) return path;
+			#else
+			if(Assets.exists(path, TEXT)) return path;
+			#end
 		}
 		return null;
 	}

@@ -451,11 +451,14 @@ class PlayState extends MusicBeatState
 		#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
 		// "SCRIPTS FOLDER" SCRIPTS
 		for (folder in Mods.directoriesWithFile(Paths.getSharedPath(), 'scripts/'))
-			#if linux
-			for (file in CoolUtil.sortAlphabetically(Paths.readDirectory(folder)))
-			#else
-			for (file in Paths.readDirectory(folder))
-			#end
+		{
+			// Keep script initialization order consistent on every target.
+			var scriptFiles:Array<String> = Paths.readDirectory(folder);
+			scriptFiles.sort(function(a:String, b:String):Int
+			{
+				return Reflect.compare(a.toLowerCase(), b.toLowerCase());
+			});
+			for (file in scriptFiles)
 			{
 				#if LUA_ALLOWED
 				if(file.toLowerCase().endsWith('.lua'))
@@ -467,6 +470,7 @@ class PlayState extends MusicBeatState
 					initHScript(folder + file);
 				#end
 			}
+		}
 		#end
 			
 		var camPos:FlxPoint = FlxPoint.get(girlfriendCameraOffset[0], girlfriendCameraOffset[1]);

@@ -274,6 +274,9 @@ class Paths
 			}
 		}
 
+		// Let OpenFL manage browser textures. Manually creating and disposing Stage3D
+		// textures here can leave mod stage graphics black on HTML5/WebGL.
+		#if !html5
 		if (allowGPU && ClientPrefs.data.cacheOnGPU && bitmap.image != null)
 		{
 			bitmap.lock();
@@ -288,6 +291,7 @@ class Paths
 			bitmap.image = null;
 			bitmap.readable = true;
 		}
+		#end
 
 		var graph:FlxGraphic = FlxGraphic.fromBitmapData(bitmap, false, file);
 		graph.persist = true;
@@ -450,6 +454,11 @@ class Paths
 	public static function returnSound(key:String, ?path:String, ?modsAllowed:Bool = true, ?beepOnNull:Bool = true)
 	{
 		var file:String = getPath(Language.getFileTranslation(key) + '.$SOUND_EXT', SOUND, path, modsAllowed);
+		if (!soundFileExists(file))
+		{
+			var alternate:String = file.endsWith('.ogg') ? file.substr(0, file.length - 4) + '.mp3' : file.substr(0, file.length - 4) + '.ogg';
+			if (soundFileExists(alternate)) file = alternate;
+		}
 
 		//trace('precaching sound: $file');
 		if(!currentTrackedSounds.exists(file))
@@ -475,6 +484,17 @@ class Paths
 		}
 		localTrackedAssets.push(file);
 		return currentTrackedSounds.get(file);
+	}
+
+	static inline function soundFileExists(file:String):Bool
+	{
+		#if (html5 && MODS_ALLOWED)
+		return backend.web.WebFS.exists(file);
+		#elseif sys
+		return FileSystem.exists(file) || OpenFlAssets.exists(file, SOUND);
+		#else
+		return OpenFlAssets.exists(file, SOUND);
+		#end
 	}
 
 	#if MODS_ALLOWED

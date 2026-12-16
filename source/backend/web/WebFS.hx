@@ -59,19 +59,21 @@ class WebFS
 		return i < 0 ? '' : path.substr(0, i);
 	}
 
-	/** Browsers ship .mp3 builds but mods usually ship .ogg (and the other way around): accept either. */
+	/** Accept MP3 and OGG interchangeably, including uppercase extensions in imported mods. */
 	static function resolve(path:String):String
 	{
 		if (files.exists(path)) return path;
-		if (path.endsWith('.mp3'))
+		var lower = path.toLowerCase();
+		var alternate:String = null;
+		if (lower.endsWith('.mp3')) alternate = path.substr(0, path.length - 4) + '.ogg';
+		else if (lower.endsWith('.ogg')) alternate = path.substr(0, path.length - 4) + '.mp3';
+		if (alternate != null && files.exists(alternate)) return alternate;
+
+		// ZIP entries may use uppercase or mixed-case file names/extensions.
+		for (candidate in files.keys())
 		{
-			var alt = path.substr(0, path.length - 4) + '.ogg';
-			if (files.exists(alt)) return alt;
-		}
-		else if (path.endsWith('.ogg'))
-		{
-			var alt = path.substr(0, path.length - 4) + '.mp3';
-			if (files.exists(alt)) return alt;
+			if (candidate.toLowerCase() == lower) return candidate;
+			if (alternate != null && candidate.toLowerCase() == alternate.toLowerCase()) return candidate;
 		}
 		return path;
 	}
@@ -307,6 +309,16 @@ class WebFS
 	public static function getMountedMods():Array<String>
 		return [for (k in mounted.keys()) k];
 
+	/** Reject archive paths that could escape the virtual mod directory. */
+	static function isSafeZipEntry(name:String):Bool
+	{
+		if (name == null || name.length == 0 || name.startsWith('/') || name.indexOf('\\') >= 0 || name.indexOf(':') >= 0)
+			return false;
+		for (part in name.split('/'))
+			if (part == '..' || part == '.') return false;
+		return true;
+	}
+
 	static function sanitize(name:String):String
 	{
 		var s = ~/[^A-Za-z0-9 _.\-]/g.replace(name, '_').trim();
@@ -340,7 +352,7 @@ class WebFS
 	/** Returns the mod's folder name (or null when empty). `done` fires once it's fully mounted. */
 	static function mountZip(fileName:String, entries:Array<haxe.zip.Entry>, onStatus:String->Void, done:String->Void):String
 	{
-		var usable = [for (e in entries) if (!e.fileName.endsWith('/') && !e.fileName.contains('__MACOSX/') && !e.fileName.endsWith('.DS_Store') && !e.fileName.endsWith('Thumbs.db')) e];
+		var usable = [for (e in entries) if (isSafeZipEntry(e.fileName) && !e.fileName.endsWith('/') && !e.fileName.contains('__MACOSX/') && !e.fileName.endsWith('.DS_Store') && !e.fileName.endsWith('Thumbs.db')) e];
 		if (usable.length == 0) return null;
 
 		// A zip is either "files at the root" or "one folder holding the mod" (optionally inside mods/).

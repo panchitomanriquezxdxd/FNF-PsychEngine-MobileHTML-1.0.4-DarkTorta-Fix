@@ -8,7 +8,9 @@ on:
         type: boolean
         default: false
   push:
-    branches: [html5-support]
+    branches: [html5-support, mods-lua-improvements, ogg-to-mp3-support]
+  pull_request:
+    branches: [html5-support, mods-lua-improvements]
 
 permissions:
   contents: read
@@ -46,6 +48,14 @@ jobs:
           haxelib git funkin.vis https://github.com/FunkinCrew/funkVis 22b1ce089dd924f15cdc4632397ef3504d464e90 --quiet --skip-dependencies
           haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git cbf91e2180fd2e374924fe74844086aab7891666 --quiet
           haxelib list
+
+      - name: Install audio converter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Convert bundled OGG assets to MP3
+        run: python3 scripts/convert_ogg_to_mp3.py assets
 
       - name: Build
         run: haxelib run lime build html5 -release -D officialBuild
