@@ -51,7 +51,10 @@ class FlxShader extends OriginalFlxShader
 		@:privateAccess
 		var gl = __context.gl;
 
-		#if lime_opengles
+		#if html5
+		// WebGL only understands GLSL ES 1.00, which must not carry a #version directive.
+		var prefix = "";
+		#elseif lime_opengles
 		var prefix = "#version 300 es\n";
 		#else
 		var prefix = "#version 330\n";

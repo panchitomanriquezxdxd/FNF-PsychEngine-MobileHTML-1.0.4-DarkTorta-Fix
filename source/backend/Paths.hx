@@ -576,6 +576,16 @@ class Paths
 	#end
 	#end
 
+	/** Reads a text file from disk on sys targets, or from the bundled assets everywhere else. */
+	public static function readFile(path:String):String
+	{
+		#if sys
+		return File.getContent(path);
+		#else
+		return OpenFlAssets.getText(path);
+		#end
+	}
+
 	#if flxanimate
 	public static function loadAnimateAtlas(spr:FlxAnimate, folderOrImg:Dynamic, spriteJson:Dynamic = null, animationJson:Dynamic = null)
 	{
@@ -586,13 +596,13 @@ class Paths
 		if(spriteJson != null)
 		{
 			changedAtlasJson = true;
-			spriteJson = File.getContent(spriteJson);
+			spriteJson = readFile(spriteJson);
 		}
 
 		if(animationJson != null) 
 		{
 			changedAnimJson = true;
-			animationJson = File.getContent(animationJson);
+			animationJson = readFile(animationJson);
 		}
 
 		// is folder or image path

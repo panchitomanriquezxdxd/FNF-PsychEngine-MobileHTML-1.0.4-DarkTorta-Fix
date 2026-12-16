@@ -63,10 +63,19 @@ class WeekData {
 
 	// HELP: Is there any way to convert a WeekFile to WeekData without having to put all variables there manually? I'm kind of a noob in haxe lmao
 	public function new(weekFile:WeekFile, fileName:String) {
-		// here ya go - MiguelItsOut
-		for (field in Reflect.fields(weekFile))
-			if(Reflect.fields(this).contains(field)) // Reflect.hasField() won't fucking work :/
-				Reflect.setProperty(this, field, Reflect.getProperty(weekFile, field));
+		// Copied explicitly: on JS, Reflect.fields(this) skips fields that have no initial value,
+		// so the old "copy every matching field" loop silently copied nothing.
+		this.songs = weekFile.songs;
+		this.weekCharacters = weekFile.weekCharacters;
+		this.weekBackground = weekFile.weekBackground;
+		this.weekBefore = weekFile.weekBefore;
+		this.storyName = weekFile.storyName;
+		this.weekName = weekFile.weekName;
+		this.startUnlocked = weekFile.startUnlocked;
+		this.hiddenUntilUnlocked = weekFile.hiddenUntilUnlocked;
+		this.hideStoryMode = weekFile.hideStoryMode;
+		this.hideFreeplay = weekFile.hideFreeplay;
+		this.difficulties = weekFile.difficulties;
 
 		this.fileName = fileName;
 	}

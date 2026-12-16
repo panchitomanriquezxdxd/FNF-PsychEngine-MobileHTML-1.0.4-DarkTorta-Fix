@@ -73,8 +73,8 @@ class FreeplayState extends MusicBeatState
 		{
 			FlxTransitionableState.skipNextTransIn = true;
 			persistentUpdate = false;
-			MusicBeatState.switchState(new states.ErrorState("NO WEEKS ADDED FOR FREEPLAY\n\nPress " + accept + " to go to the Week Editor Menu.\nPress " + reject + " to return to Main Menu.",
-				function() MusicBeatState.switchState(new states.editors.WeekEditorState()),
+			MusicBeatState.switchState(new states.ErrorState("NO WEEKS ADDED FOR FREEPLAY\n\nPress " + accept + " to go to the " + #if EDITORS_ALLOWED "Week Editor Menu" #else "Main Menu" #end + ".\nPress " + reject + " to return to Main Menu.",
+				function() MusicBeatState.switchState(#if EDITORS_ALLOWED new states.editors.WeekEditorState() #else new states.MainMenuState() #end),
 				function() MusicBeatState.switchState(new states.MainMenuState())));
 			return;
 		}

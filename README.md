@@ -2,6 +2,21 @@
 
 Engine originally used on [Mind Games Mod](https://gamebanana.com/mods/301107), intended to be a fix for the vanilla version's many issues while keeping the casual play aspect of it. Also aiming to be an easier alternative to newbie coders.
 
+## HTML5 (browser) build
+
+The game can be compiled to run in a web browser. Requirements are the same as the other targets (see `setup/`), except the native-only libraries (`linc_luajit`, `hxvlc`, `hxdiscord_rpc`) are not needed.
+
+```
+lime build html5 -release -D officialBuild
+```
+
+The output is in `export/release/html5/bin` and must be served over HTTP (for example `python3 -m http.server` inside that folder), not opened as a `file://` page.
+
+What is different on the web:
+- Songs and the per-week asset folders (`week1`..`week7`, `weekend1`) are not part of the initial download. They are fetched right before a song starts (`source/backend/WebPrefetch.hx`), so the first load is a fraction of the full game size.
+- Mods, Lua/HScript scripting, the editors (chart, character, week, stage) and video cutscenes are desktop/mobile only, because they need a real file system or native libraries.
+- Songs with only `.ogg` files in `assets/base_game/songs` (the Weekend 1 songs) have no `.mp3`, so they will not play on the web until `.mp3` versions are added.
+
 ## Customization:
 
 If you wish to disable things like *Lua Scripts* or *Video Cutscenes*, you can refer to the `Project.xml` file.

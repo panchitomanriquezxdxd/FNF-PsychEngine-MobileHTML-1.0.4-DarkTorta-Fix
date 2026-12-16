@@ -91,18 +91,27 @@ class Mods
 		return mergedList;
 	}
 
+	inline static function _exists(path:String):Bool
+	{
+		#if sys
+		return FileSystem.exists(path);
+		#else
+		return openfl.utils.Assets.exists(path);
+		#end
+	}
+
 	inline public static function directoriesWithFile(path:String, fileToFind:String, mods:Bool = true)
 	{
 		var foldersToCheck:Array<String> = [];
 		//Main folder
-		if(FileSystem.exists(path + fileToFind))
+		if(_exists(path + fileToFind))
 			foldersToCheck.push(path + fileToFind);
 
 		// Week folder
 		if(Paths.currentLevel != null && Paths.currentLevel != path)
 		{
 			var pth:String = Paths.getFolderPath(fileToFind, Paths.currentLevel);
-			if(!foldersToCheck.contains(pth) && FileSystem.exists(pth))
+			if(!foldersToCheck.contains(pth) && _exists(pth))
 				foldersToCheck.push(pth);
 		}
 

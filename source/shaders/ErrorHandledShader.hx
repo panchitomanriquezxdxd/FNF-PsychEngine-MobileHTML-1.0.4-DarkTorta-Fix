@@ -35,7 +35,7 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 
 		trace(error);
 
-		#if !debug
+		#if (!debug && sys)
 		// Save a crash log on Release builds
 		var errMsg:String = "";
 		var dateNow:String = Date.now().toString().replace(" ", "_").replace(":", "'");
@@ -47,7 +47,7 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 		File.saveContent(crashLogPath, error);
 		Application.current.window.alert('Error log saved at: $crashLogPath', alertTitle);
 		#else
-		Application.current.window.alert('Error logs aren\'t created on debug builds, check the trace log instead.', alertTitle);
+		Application.current.window.alert('Error logs aren\'t created on debug builds or web builds, check the trace log instead.', alertTitle);
 		#end
 
 		onError(error);

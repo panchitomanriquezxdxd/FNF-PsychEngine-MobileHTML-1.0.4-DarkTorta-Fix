@@ -24,6 +24,7 @@
 	<define name="HSCRIPT_ALLOWED" if="desktop || mobile" />
 	<define name="LUA_ALLOWED" if="cpp" />
 	<define name="ACHIEVEMENTS_ALLOWED" />
+	<define name="EDITORS_ALLOWED" unless="html5" /> <!-- Chart/Character/Week/Stage editors need the file system, so they are desktop/mobile only -->
 	<define name="DISCORD_ALLOWED" if="desktop" />
 	<define name="TRANSLATIONS_ALLOWED" />
 	<define name="COPYSTATE_ALLOWED" if="MODS_ALLOWED mobile"/>
@@ -88,13 +89,24 @@
 	</section>
 
 	<section if="BASE_GAME_FILES">
-		<assets path="assets/base_game" rename="assets" exclude="*.ogg" if="web"/>
+		<!-- Web: only download what every screen needs up front. Songs and per-week folders use embed="false"
+		     (not preloaded) and are fetched right before a song starts, see source/backend/WebPrefetch.hx -->
+		<assets path="assets/base_game" rename="assets" exclude="*.ogg|*.mp4|songs|week1|week2|week3|week4|week5|week6|week7|weekend1" if="web"/>
+		<assets path="assets/base_game/songs" rename="assets/songs" exclude="*.ogg" embed="false" if="web"/>
+		<assets path="assets/base_game/week1" rename="assets/week1" exclude="*.ogg" embed="false" if="web"/>
+		<assets path="assets/base_game/week2" rename="assets/week2" exclude="*.ogg" embed="false" if="web"/>
+		<assets path="assets/base_game/week3" rename="assets/week3" exclude="*.ogg" embed="false" if="web"/>
+		<assets path="assets/base_game/week4" rename="assets/week4" exclude="*.ogg" embed="false" if="web"/>
+		<assets path="assets/base_game/week5" rename="assets/week5" exclude="*.ogg" embed="false" if="web"/>
+		<assets path="assets/base_game/week6" rename="assets/week6" exclude="*.ogg" embed="false" if="web"/>
+		<assets path="assets/base_game/week7" rename="assets/week7" exclude="*.ogg" embed="false" if="web"/>
+		<assets path="assets/base_game/weekend1" rename="assets/weekend1" exclude="*.ogg" embed="false" if="web"/>
 		<assets path="assets/base_game" rename="assets" exclude="*.mp3"  unless="web"/>
 		<haxelib name="grig.audio" if="BASE_GAME_FILES"/>
 		<haxelib name="funkin.vis" if="BASE_GAME_FILES"/>
 	</section>
 
-	<define name="CHECK_FOR_UPDATES" if="officialBuild"/>
+	<define name="CHECK_FOR_UPDATES" if="officialBuild" unless="html5"/>
 
 	<section if="MODS_ALLOWED">
 		<assets path='example_mods' rename='mods' embed='false' />

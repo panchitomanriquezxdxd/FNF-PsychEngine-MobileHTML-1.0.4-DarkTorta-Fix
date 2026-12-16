@@ -1,6 +1,8 @@
 package states;
 
+#if target.threaded
 import sys.thread.Thread;
+#end
 import backend.Highscore;
 import backend.StageData;
 import backend.WeekData;
@@ -24,8 +26,10 @@ import cutscenes.DialogueBoxPsych;
 
 import states.StoryMenuState;
 import states.FreeplayState;
+#if EDITORS_ALLOWED
 import states.editors.ChartingState;
 import states.editors.CharacterEditorState;
+#end
 
 import substates.PauseSubState;
 import substates.GameOverSubstate;
@@ -1746,10 +1750,12 @@ class PlayState extends MusicBeatState
 
 		if(!endingSong && !inCutscene && allowDebugKeys)
 		{
+			#if EDITORS_ALLOWED
 			if (controls.justPressed('debug_1'))
 				openChartEditor();
 			else if (controls.justPressed('debug_2'))
 				openCharacterEditor();
+			#end
 		}
 
 		if (healthBar.bounds.max != null && health > healthBar.bounds.max)
@@ -1984,6 +1990,7 @@ class PlayState extends MusicBeatState
 
 	public function openChartEditor()
 	{
+		#if EDITORS_ALLOWED
 		canResync = false;
 		FlxG.camera.followLerp = 0;
 		persistentUpdate = false;
@@ -2003,10 +2010,12 @@ class PlayState extends MusicBeatState
 		#end
 
 		MusicBeatState.switchState(new ChartingState());
+		#end
 	}
 
 	function openCharacterEditor()
 	{
+		#if EDITORS_ALLOWED
 		canResync = false;
 		FlxG.camera.followLerp = 0;
 		persistentUpdate = false;
@@ -2021,6 +2030,7 @@ class PlayState extends MusicBeatState
 
 		#if DISCORD_ALLOWED DiscordClient.resetClientID(); #end
 		MusicBeatState.switchState(new CharacterEditorState(SONG.player2));
+		#end
 	}
 
 	public var isDead:Bool = false; //Don't mess with this on Lua!!!
@@ -3827,6 +3837,7 @@ class PlayState extends MusicBeatState
 
 	public function runSongSyncThread()
 	{
+		#if target.threaded
 		Thread.create(function()
 		{
 			while (!endingSong && !paused && !shutdownThread)
@@ -3840,6 +3851,7 @@ class PlayState extends MusicBeatState
 				Sys.sleep(0.25);
 			}
 		});
+		#end
 
 		if (!FlxG.signals.preUpdate.has(checkForResync))
 			FlxG.signals.preUpdate.add(checkForResync);

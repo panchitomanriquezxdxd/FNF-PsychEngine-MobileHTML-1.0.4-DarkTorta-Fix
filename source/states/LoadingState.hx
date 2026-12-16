@@ -1,7 +1,15 @@
 package states;
 
 import lime.app.Future;
+#if target.threaded
 import sys.thread.FixedThreadPool;
+import sys.thread.Thread;
+import sys.thread.Mutex;
+#else
+import backend.threads.FixedThreadPool;
+import backend.threads.Thread;
+import backend.threads.Mutex;
+#end
 import haxe.Json;
 import lime.utils.Assets;
 import openfl.display.BitmapData;
@@ -14,11 +22,11 @@ import flixel.FlxState;
 import flash.media.Sound;
 
 import backend.Song;
+#if html5
+import backend.WebPrefetch;
+#end
 import backend.StageData;
 import objects.Character;
-
-import sys.thread.Thread;
-import sys.thread.Mutex;
 
 import objects.Note;
 import objects.NoteSplash;
@@ -366,6 +374,10 @@ class LoadingState extends MusicBeatState
 		#if !SHOW_LOADING_SCREEN
 		intrusive = false;
 		#end
+		#if !target.threaded
+		// No blocking wait on single-threaded targets: the pool only advances between frames.
+		intrusive = true;
+		#end
 
 		LoadingState.isIntrusive = intrusive;
 		_startPool();
@@ -377,6 +389,7 @@ class LoadingState extends MusicBeatState
 		if (stopMusic && FlxG.sound.music != null)
 			FlxG.sound.music.stop();
 
+		#if target.threaded
 		while(true)
 		{
 			if(checkLoaded())
@@ -386,6 +399,7 @@ class LoadingState extends MusicBeatState
 			}
 			else Sys.sleep(0.001);
 		}
+		#end
 		return target;
 	}
 
@@ -450,6 +464,8 @@ class LoadingState extends MusicBeatState
 
 		var song:SwagSong = PlayState.SONG;
 		var folder:String = Paths.formatToSongPath(Song.loadedSongName);
+
+		function startPreparing():Void
 		new Future<Bool>(() -> {
 			// LOAD NOTE IMAGE
 			var noteSkin:String = Note.defaultNoteSkin;
@@ -595,6 +611,20 @@ class LoadingState extends MusicBeatState
 		.onError((err:Dynamic) -> {
 			trace('ERROR! while preparing song: $err');
 		});
+
+		#if html5
+		// The song's audio and its week folder are not part of the initial download on web:
+		// fetch them now (asynchronously) so everything below can keep reading them synchronously.
+		var weekDir:String = StageData.forceNextDirectory;
+		var prefixes:Array<String> = ['assets/songs/$folder/'];
+		if (weekDir != null && weekDir.length > 0) prefixes.push('assets/$weekDir/');
+		WebPrefetch.run(prefixes, (done, total) -> {
+			loaded = done;
+			loadMax = total;
+		}, startPreparing);
+		#else
+		startPreparing();
+		#end
 	}
 
 	public static function clearInvalids()
@@ -769,7 +799,8 @@ class LoadingState extends MusicBeatState
 		{
 			if (#if sys FileSystem.exists(file) || #end OpenFlAssets.exists(file, SOUND))
 			{
-				var sound:Sound = #if sys Sound.fromFile(file) #else OpenFlAssets.getSound(file, false) #end;
+				// useCache must stay on for web: lazily downloaded audio only lives in OpenFL's cache (see WebPrefetch)
+				var sound:Sound = #if sys Sound.fromFile(file) #else OpenFlAssets.getSound(file, true) #end;
 				mutex.acquire();
 				Paths.currentTrackedSounds.set(file, sound);
 				mutex.release();

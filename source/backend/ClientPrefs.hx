@@ -12,7 +12,8 @@ import states.TitleState;
 	public var extraButtons:String = "NONE"; // mobile extra button option
 	public var hitboxPos:Bool = true; // hitbox extra button position option
 	public var dynamicColors:Bool = true; // yes cause its cool -Karim
-	public var controlsAlpha:Float = FlxG.onMobile ? 0.6 : 0;
+	// Don't use FlxG.onMobile here: on JS this default is built while the script loads, before FlxG exists.
+	public var controlsAlpha:Float = #if mobile 0.6 #elseif html5 (js.Browser.window.matchMedia('(pointer: coarse)').matches ? 0.6 : 0) #else 0 #end;
 	public var screensaver:Bool = false;
 	public var wideScreen:Bool = false;
 	public var hitboxType:String = "Gradient";
