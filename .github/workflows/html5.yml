@@ -2,15 +2,10 @@ name: HTML5
 
 on:
   workflow_dispatch:
-    inputs:
-      deploy:
-        description: Publish the build to GitHub Pages
-        type: boolean
-        default: false
   push:
-    branches: [html5-support, mods-lua-improvements, ogg-to-mp3-support]
+    branches: [html5-support]
   pull_request:
-    branches: [html5-support, mods-lua-improvements]
+    branches: [html5-support]
 
 permissions:
   contents: read
@@ -68,7 +63,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload Pages artifact
-        if: ${{ github.event.inputs.deploy == 'true' }}
+        if: ${{ github.event_name != 'pull_request' }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: export/release/html5/bin
@@ -76,7 +71,7 @@ jobs:
   deploy:
     name: Deploy to GitHub Pages
     needs: build
-    if: ${{ github.event.inputs.deploy == 'true' }}
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-22.04
     permissions:
       pages: write
