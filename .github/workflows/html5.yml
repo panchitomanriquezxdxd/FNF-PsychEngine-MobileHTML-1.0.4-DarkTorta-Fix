@@ -1,0 +1,83 @@
+name: HTML5
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Publish the build to GitHub Pages
+        type: boolean
+        default: false
+  push:
+    branches: [html5-support]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: html5-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build HTML5
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Haxe
+        uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: 4.3.6
+
+      - name: Cache haxelib
+        uses: actions/cache@v4
+        with:
+          path: ~/haxelib
+          key: haxelib-html5-${{ hashFiles('.github/workflows/html5.yml') }}
+
+      # Same libraries as setup/unix.sh, minus the native-only ones
+      # (linc_luajit, hxvlc, hxdiscord_rpc), which the web build doesn't use.
+      - name: Install dependencies
+        run: |
+          mkdir -p ~/haxelib && haxelib setup ~/haxelib
+          haxelib git lime https://github.com/kittycathy233/lime --quiet
+          haxelib install openfl 9.4.1 --quiet
+          haxelib git flixel https://github.com/kittycathy233/flixel --quiet
+          haxelib install flixel-addons 3.3.2 --quiet
+          haxelib install hscript-iris 1.1.3 --quiet
+          haxelib install tjson 1.4.0 --quiet
+          haxelib git flxanimate https://github.com/Dot-Stuff/flxanimate 768740a56b26aa0c072720e0d1236b94afe68e3e --quiet
+          haxelib git funkin.vis https://github.com/FunkinCrew/funkVis 22b1ce089dd924f15cdc4632397ef3504d464e90 --quiet --skip-dependencies
+          haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git cbf91e2180fd2e374924fe74844086aab7891666 --quiet
+          haxelib list
+
+      - name: Build
+        run: haxelib run lime build html5 -release -D officialBuild
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: html5Build
+          path: export/release/html5/bin
+          if-no-files-found: error
+
+      - name: Upload Pages artifact
+        if: ${{ github.event.inputs.deploy == 'true' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: export/release/html5/bin
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: ${{ github.event.inputs.deploy == 'true' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
