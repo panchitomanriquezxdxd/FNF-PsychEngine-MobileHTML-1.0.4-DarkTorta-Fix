@@ -47,7 +47,7 @@ jobs:
       - name: Install audio converter
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg oxipng jpegoptim
+          sudo apt-get install -y ffmpeg optipng jpegoptim
 
       - name: Convert bundled OGG assets to MP3
         run: python3 scripts/convert_ogg_to_mp3.py assets
@@ -55,7 +55,7 @@ jobs:
       - name: Optimize bundled images without resizing
         run: |
           # PNG is optimized losslessly; JPEG quality is capped at 90. Dimensions stay unchanged.
-          find assets -type f \( -iname '*.png' \) -print0 | xargs -0 -r oxipng -o 2 --strip safe
+          find assets -type f \( -iname '*.png' \) -print0 | xargs -0 -r optipng -o2 -strip all
           find assets -type f \( -iname '*.jpg' -o -iname '*.jpeg' \) -print0 | xargs -0 -r jpegoptim --max=90 --strip-all --preserve
 
       - name: Build
