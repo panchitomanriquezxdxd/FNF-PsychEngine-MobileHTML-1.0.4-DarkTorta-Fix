@@ -171,6 +171,13 @@ class Character extends FlxSprite
 			{
 				FlxG.log.warn('Could not load atlas ${json.image}: $e');
 				trace(e.stack);
+
+				// Do not leave the character in AnimateAtlas mode after a failed load.
+				// Character.dance() runs immediately after changeCharacter(), and calling
+				// atlas.anim.play() with an incomplete atlas can dereference a null symbol.
+				isAnimateAtlas = false;
+				atlas = FlxDestroyUtil.destroy(atlas);
+				frames = Paths.getMultiAtlas(json.image.split(','));
 			}
 		}
 		#end
