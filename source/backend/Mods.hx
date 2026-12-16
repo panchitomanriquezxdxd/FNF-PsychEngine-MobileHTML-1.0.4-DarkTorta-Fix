@@ -93,7 +93,7 @@ class Mods
 
 	inline static function _exists(path:String):Bool
 	{
-		#if sys
+		#if (sys || (html5 && MODS_ALLOWED))
 		return FileSystem.exists(path);
 		#else
 		return openfl.utils.Assets.exists(path);
@@ -148,7 +148,7 @@ class Mods
 		var path = Paths.mods(folder + '/pack.json');
 		if(FileSystem.exists(path)) {
 			try {
-				#if sys
+				#if (sys || html5)
 				var rawJson:String = File.getContent(path);
 				#else
 				var rawJson:String = Assets.getText(path);

@@ -62,6 +62,16 @@ class Main extends Sprite
 	public function new()
 	{
 		super();
+		#if html5
+		// Load saved files and previously imported mods before anything reads mods/ (async in a browser)
+		backend.web.WebFS.init(setup);
+		#else
+		setup();
+		#end
+	}
+
+	function setup():Void
+	{
 		#if mobile
 		#if android
 		StorageUtil.requestPermissions();

@@ -14,7 +14,8 @@ The output is in `export/release/html5/bin` and must be served over HTTP (for ex
 
 What is different on the web:
 - Songs and the per-week asset folders (`week1`..`week7`, `weekend1`) are not part of the initial download. They are fetched right before a song starts (`source/backend/WebPrefetch.hx`), so the first load is a fraction of the full game size.
-- Mods, Lua/HScript scripting, the editors (chart, character, week, stage) and video cutscenes are desktop/mobile only, because they need a real file system or native libraries.
+- Mods are supported: open the **Mods** menu and press **IMPORT MOD (.zip)**. The zip (up to 400 MB) can have the mod files at its root, inside a single folder, or inside `mods/<name>/`. Imported mods are kept in the browser's IndexedDB (`source/backend/web/WebFS.hx`), so they survive reloads; **REMOVE SELECTED MOD** deletes one. Mods can include weeks, songs, characters, stages, images, sounds and HScript (`.hx`) scripts.
+- Lua scripts, the editors (chart, character, week, stage) and video cutscenes are not available, because they need native libraries.
 - Songs with only `.ogg` files in `assets/base_game/songs` (the Weekend 1 songs) have no `.mp3`, so they will not play on the web until `.mp3` versions are added.
 
 ## Customization:

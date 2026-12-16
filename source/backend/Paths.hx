@@ -255,11 +255,17 @@ class Paths
 
 		if (bitmap == null)
 		{
+			#if (MODS_ALLOWED && html5)
+			bitmap = backend.web.WebFS.getBitmap(file); // mod images are decoded when the mod is imported
+			if (bitmap == null && OpenFlAssets.exists(file, IMAGE))
+				bitmap = OpenFlAssets.getBitmapData(file);
+			#else
 			#if MODS_ALLOWED
 			if (FileSystem.exists(file))
 				bitmap = BitmapData.fromFile(file);
 			else #end if (OpenFlAssets.exists(file, IMAGE))
 				bitmap = OpenFlAssets.getBitmapData(file);
+			#end
 
 			if (bitmap == null)
 			{
@@ -295,7 +301,7 @@ class Paths
 	inline static public function getTextFromFile(key:String, ?ignoreMods:Bool = false):String
 	{
 		var path:String = getPath(key, TEXT, !ignoreMods);
-		#if sys
+		#if (sys || (html5 && MODS_ALLOWED))
 		return (FileSystem.exists(path)) ? File.getContent(path) : null;
 		#else
 		return (OpenFlAssets.exists(path, TEXT)) ? Assets.getText(path) : null;
@@ -451,6 +457,12 @@ class Paths
 			#if sys
 			if(FileSystem.exists(file))
 				currentTrackedSounds.set(file, Sound.fromFile(file));
+			#elseif (html5 && MODS_ALLOWED)
+			var modSound:Sound = backend.web.WebFS.getSound(file); // mod audio is decoded ahead of time
+			if(modSound != null)
+				currentTrackedSounds.set(file, modSound);
+			else if(OpenFlAssets.exists(file, SOUND))
+				currentTrackedSounds.set(file, OpenFlAssets.getSound(file));
 			#else
 			if(OpenFlAssets.exists(file, SOUND))
 				currentTrackedSounds.set(file, OpenFlAssets.getSound(file));

@@ -41,6 +41,11 @@ import android.os.BatteryManager as AndroidBatteryManager;
 #if sys
 import sys.*;
 import sys.io.*;
+#elseif html5
+// Browser stand-ins with the same API, so the mod code can stay as is (see backend/web/WebFS.hx)
+import backend.web.FileSystem;
+import backend.web.File;
+import backend.web.WebSys as Sys;
 #end
 
 import backend.Paths;

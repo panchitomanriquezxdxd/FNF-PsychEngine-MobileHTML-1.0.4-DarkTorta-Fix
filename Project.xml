@@ -20,8 +20,8 @@
 	
 	<!-- ______________________ PSYCH ENGINE CUSTOMIZATION ______________________ -->
 
-	<define name="MODS_ALLOWED" if="desktop || mobile" />
-	<define name="HSCRIPT_ALLOWED" if="desktop || mobile" />
+	<define name="MODS_ALLOWED" if="desktop || mobile || html5" />
+	<define name="HSCRIPT_ALLOWED" if="desktop || mobile || html5" />
 	<define name="LUA_ALLOWED" if="cpp" />
 	<define name="ACHIEVEMENTS_ALLOWED" />
 	<define name="EDITORS_ALLOWED" unless="html5" /> <!-- Chart/Character/Week/Stage editors need the file system, so they are desktop/mobile only -->
@@ -108,7 +108,7 @@
 
 	<define name="CHECK_FOR_UPDATES" if="officialBuild" unless="html5"/>
 
-	<section if="MODS_ALLOWED">
+	<section if="MODS_ALLOWED" unless="html5"> <!-- on web, mods are imported as .zip files at runtime -->
 		<assets path='example_mods' rename='mods' embed='false' />
 		<assets path='list.txt' rename='modsList.txt' />
 	</section>

@@ -618,10 +618,16 @@ class LoadingState extends MusicBeatState
 		var weekDir:String = StageData.forceNextDirectory;
 		var prefixes:Array<String> = ['assets/songs/$folder/'];
 		if (weekDir != null && weekDir.length > 0) prefixes.push('assets/$weekDir/');
-		WebPrefetch.run(prefixes, (done, total) -> {
+		var progress = (done:Int, total:Int) -> {
 			loaded = done;
 			loadMax = total;
-		}, startPreparing);
+		};
+		#if MODS_ALLOWED
+		// Audio of imported mods is only decoded now (it is large once decoded)
+		backend.web.WebFS.prefetchMatching('/songs/$folder/', progress, () -> WebPrefetch.run(prefixes, progress, startPreparing));
+		#else
+		WebPrefetch.run(prefixes, progress, startPreparing);
+		#end
 		#else
 		startPreparing();
 		#end
@@ -797,10 +803,10 @@ class LoadingState extends MusicBeatState
 		//trace('precaching sound: $file');
 		if(!Paths.currentTrackedSounds.exists(file))
 		{
-			if (#if sys FileSystem.exists(file) || #end OpenFlAssets.exists(file, SOUND))
+			if (#if sys FileSystem.exists(file) || #end #if (html5 && MODS_ALLOWED) backend.web.WebFS.getSound(file) != null || #end OpenFlAssets.exists(file, SOUND))
 			{
 				// useCache must stay on for web: lazily downloaded audio only lives in OpenFL's cache (see WebPrefetch)
-				var sound:Sound = #if sys Sound.fromFile(file) #else OpenFlAssets.getSound(file, true) #end;
+				var sound:Sound = #if sys Sound.fromFile(file) #else #if (html5 && MODS_ALLOWED) backend.web.WebFS.getSound(file) ?? #end OpenFlAssets.getSound(file, true) #end;
 				mutex.acquire();
 				Paths.currentTrackedSounds.set(file, sound);
 				mutex.release();
@@ -830,10 +836,12 @@ class LoadingState extends MusicBeatState
 			if (!Paths.currentTrackedAssets.exists(requestKey))
 			{
 				var file:String = Paths.getPath(requestKey, IMAGE);
-				if (#if sys FileSystem.exists(file) || #end OpenFlAssets.exists(file, IMAGE))
+				if (#if sys FileSystem.exists(file) || #end #if (html5 && MODS_ALLOWED) backend.web.WebFS.getBitmap(file) != null || #end OpenFlAssets.exists(file, IMAGE))
 				{
 					#if sys
 					var bitmap:BitmapData = BitmapData.fromFile(file);
+					#elseif (html5 && MODS_ALLOWED)
+					var bitmap:BitmapData = backend.web.WebFS.getBitmap(file) ?? OpenFlAssets.getBitmapData(file, false);
 					#else
 					var bitmap:BitmapData = OpenFlAssets.getBitmapData(file, false);
 					#end

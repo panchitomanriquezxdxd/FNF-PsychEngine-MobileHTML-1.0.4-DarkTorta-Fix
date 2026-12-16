@@ -144,7 +144,7 @@ class HScript extends Iris
 
 		// Some very commonly used classes
 		set('Type', Type);
-		#if sys
+		#if (sys || html5)
 		set('File', File);
 		set('FileSystem', FileSystem);
 		#end

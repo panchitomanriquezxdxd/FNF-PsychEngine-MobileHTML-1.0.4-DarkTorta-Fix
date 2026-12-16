@@ -66,6 +66,13 @@ class ModsMenuState extends MusicBeatState
 		modsList = Mods.parseList();
 		Mods.loadTopMod();
 
+		#if html5
+		backend.web.WebFS.showModButtons(
+			() -> { var m:ModItem = modsGroup.members[curSelectedMod]; return m != null ? m.folder : null; },
+			() -> { Mods.updatedOnState = false; reload(); }
+		);
+		#end
+
 		#if DISCORD_ALLOWED
 		// Updating Discord Rich Presence
 		DiscordClient.changePresence("In the Menus", null);
@@ -790,6 +797,14 @@ class ModsMenuState extends MusicBeatState
 		buttonDisableAll.visible = buttonDisableAll.enabled = buttonDisableAll.active = !buttonEnableAll.visible;
 	}
 
+	#if html5
+	override function destroy()
+	{
+		backend.web.WebFS.hideModButtons();
+		super.destroy();
+	}
+	#end
+
 	function reload()
 	{
 		saveTxt();
@@ -885,7 +900,7 @@ class ModItem extends FlxSpriteGroup
 		}
 		
 		var bmp:BitmapData = null;
-		if (FileSystem.exists(file)) bmp = BitmapData.fromFile(file);
+		if (FileSystem.exists(file)) bmp = #if html5 backend.web.WebFS.getBitmap(file) #else BitmapData.fromFile(file) #end;
 		else isPixel = false;
 
 		if(FileSystem.exists(file))
