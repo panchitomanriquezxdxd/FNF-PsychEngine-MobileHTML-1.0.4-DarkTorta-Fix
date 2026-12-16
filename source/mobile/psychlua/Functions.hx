@@ -45,6 +45,8 @@ class MobileFunctions
 
 		Lua_helper.add_callback(lua, "extraButtonPressed", (button:String) ->
 		{
+			if (button == null)
+				return false;
 			button = button.toLowerCase();
 			if (MusicBeatState.getState().mobileControls != null)
 			{
@@ -61,6 +63,8 @@ class MobileFunctions
 
 		Lua_helper.add_callback(lua, "extraButtonJustPressed", (button:String) ->
 		{
+			if (button == null)
+				return false;
 			button = button.toLowerCase();
 			if (MusicBeatState.getState().mobileControls != null)
 			{
@@ -77,6 +81,8 @@ class MobileFunctions
 
 		Lua_helper.add_callback(lua, "extraButtonJustReleased", (button:String) ->
 		{
+			if (button == null)
+				return false;
 			button = button.toLowerCase();
 			if (MusicBeatState.getState().mobileControls != null)
 			{
@@ -93,6 +99,8 @@ class MobileFunctions
 
 		Lua_helper.add_callback(lua, "extraButtonReleased", (button:String) ->
 		{
+			if (button == null)
+				return false;
 			button = button.toLowerCase();
 			if (MusicBeatState.getState().mobileControls != null)
 			{
