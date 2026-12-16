@@ -143,9 +143,13 @@ class Paths
 
 	inline static function destroyGraphic(graphic:FlxGraphic)
 	{
-		// free some gpu memory
+		// On HTML5, OpenFL owns WebGL textures and may share them with its asset cache.
+		// Disposing __texture manually can invalidate stage/mod graphics that are still
+		// referenced by Flixel, leaving the sprites rendered as solid black rectangles.
+		#if !html5
 		if (graphic != null && graphic.bitmap != null && graphic.bitmap.__texture != null)
 			graphic.bitmap.__texture.dispose();
+		#end
 		FlxG.bitmap.remove(graphic);
 	}
 
