@@ -45,6 +45,8 @@ class MobileFunctions
 
 		Lua_helper.add_callback(lua, "extraButtonPressed", (button:String) ->
 		{
+			if (button == null)
+				return false;
 			button = button.toLowerCase();
 			if (MusicBeatState.getState().mobileControls != null)
 			{
@@ -61,6 +63,8 @@ class MobileFunctions
 
 		Lua_helper.add_callback(lua, "extraButtonJustPressed", (button:String) ->
 		{
+			if (button == null)
+				return false;
 			button = button.toLowerCase();
 			if (MusicBeatState.getState().mobileControls != null)
 			{
@@ -77,6 +81,8 @@ class MobileFunctions
 
 		Lua_helper.add_callback(lua, "extraButtonJustReleased", (button:String) ->
 		{
+			if (button == null)
+				return false;
 			button = button.toLowerCase();
 			if (MusicBeatState.getState().mobileControls != null)
 			{
@@ -93,6 +99,8 @@ class MobileFunctions
 
 		Lua_helper.add_callback(lua, "extraButtonReleased", (button:String) ->
 		{
+			if (button == null)
+				return false;
 			button = button.toLowerCase();
 			if (MusicBeatState.getState().mobileControls != null)
 			{
@@ -121,7 +129,7 @@ class MobileFunctions
 			PlayState.instance.makeLuaTouchPad(DPadMode, ActionMode);
 			if (addToCustomSubstate)
 			{
-				if (PlayState.instance.luaTouchPad != null || !PlayState.instance.members.contains(PlayState.instance.luaTouchPad))
+				if (PlayState.instance.luaTouchPad != null && !PlayState.instance.members.contains(PlayState.instance.luaTouchPad))
 					CustomSubstate.insertLuaTpad(posAtCustomSubstate);
 			}
 			else
@@ -348,6 +356,8 @@ class AndroidFunctions
 		Lua_helper.add_callback(lua, "getCurrentOrientation", () -> PsychJNI.getCurrentOrientationAsString());
 		Lua_helper.add_callback(lua, "setOrientation", function(?hint:String):Void
 		{
+			if (hint == null || hint.trim().length == 0)
+				return FunkinLua.luaTrace('setOrientation: No orientation specified.');
 			switch (hint.toLowerCase())
 			{
 				case 'portrait':
@@ -389,7 +399,7 @@ class AndroidFunctions
 		Lua_helper.add_callback(lua, "clipboardGetText", () -> PsychJNI.clipboardGetText());
 		Lua_helper.add_callback(lua, "clipboardSetText", function(?text:String):Void
 		{
-			if (text != null)
+			if (text == null)
 				return FunkinLua.luaTrace('clipboardSetText: No text specified.');
 			PsychJNI.clipboardSetText(text);
 		});
@@ -398,7 +408,7 @@ class AndroidFunctions
 
 		Lua_helper.add_callback(lua, "setActivityTitle", function(text:String):Void
 		{
-			if (text != null)
+			if (text == null)
 				return FunkinLua.luaTrace('setActivityTitle: No text specified.');
 			PsychJNI.setActivityTitle(text);
 		});
