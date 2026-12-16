@@ -15,6 +15,11 @@ import psychlua.HScript.HScriptInfos;
 #end
 import mobile.backend.MobileScaleMode;
 import openfl.events.KeyboardEvent;
+import openfl.events.MouseEvent;
+import openfl.events.TouchEvent;
+#if html5
+import js.Browser;
+#end
 import lime.system.System as LimeSystem;
 
 #if (linux || mac)
@@ -197,7 +202,14 @@ class Main extends Sprite
 		DiscordClient.prepare();
 		#end
 		
-		#if desktop FlxG.stage.addEventListener(KeyboardEvent.KEY_UP, toggleFullScreen); #end
+		#if html5
+		// Browser fullscreen must be requested directly from a user gesture.
+		FlxG.stage.addEventListener(KeyboardEvent.KEY_UP, toggleFullScreen);
+		FlxG.stage.addEventListener(MouseEvent.MOUSE_DOWN, requestBrowserFullscreen);
+		FlxG.stage.addEventListener(TouchEvent.TOUCH_BEGIN, requestBrowserFullscreen);
+		#elseif desktop
+		FlxG.stage.addEventListener(KeyboardEvent.KEY_UP, toggleFullScreen);
+		#end
 
 		#if mobile
 		#if android FlxG.android.preventDefaultKeys = [BACK]; #end
@@ -233,7 +245,33 @@ class Main extends Sprite
 	}
 
 	function toggleFullScreen(event:KeyboardEvent) {
-		if (Controls.instance.justReleased('fullscreen'))
-			FlxG.fullscreen = !FlxG.fullscreen;
+		if (Controls.instance.justReleased('fullscreen')) {
+			#if html5
+				var document:Dynamic = Browser.document;
+				if (Reflect.field(document, 'fullscreenElement') != null) {
+					var exit:Dynamic = Reflect.field(document, 'exitFullscreen');
+					if (exit == null) exit = Reflect.field(document, 'webkitExitFullscreen');
+					if (exit != null) Reflect.callMethod(document, exit, []);
+				}
+				else
+					requestBrowserFullscreen(event);
+			#else
+				FlxG.fullscreen = !FlxG.fullscreen;
+			#end
+		}
 	}
+
+	#if html5
+	function requestBrowserFullscreen(event:Event):Void {
+		var document:Dynamic = Browser.document;
+		var element:Dynamic = document.documentElement;
+		if (Reflect.field(document, 'fullscreenElement') != null)
+			return;
+
+		var request:Dynamic = Reflect.field(element, 'requestFullscreen');
+		if (request == null) request = Reflect.field(element, 'webkitRequestFullscreen');
+		if (request != null)
+			Reflect.callMethod(element, request, []);
+	}
+	#end
 }
