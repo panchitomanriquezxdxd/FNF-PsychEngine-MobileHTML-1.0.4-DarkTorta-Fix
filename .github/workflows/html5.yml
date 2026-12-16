@@ -8,9 +8,9 @@ on:
         type: boolean
         default: false
   push:
-    branches: [html5-support, mods-lua-improvements]
+    branches: [html5-support, mods-lua-improvements, ogg-to-mp3-support]
   pull_request:
-    branches: [html5-support]
+    branches: [html5-support, mods-lua-improvements]
 
 permissions:
   contents: read
