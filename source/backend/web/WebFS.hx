@@ -310,7 +310,7 @@ class WebFS
 	/** Reject archive paths that could escape the virtual mod directory. */
 	static function isSafeZipEntry(name:String):Bool
 	{
-		if (name == null || name.length == 0 || name.startsWith('/') || name.indexOf('\\\\') >= 0 || name.indexOf(':') >= 0)
+		if (name == null || name.length == 0 || name.startsWith('/') || name.indexOf('\\') >= 0 || name.indexOf(':') >= 0)
 			return false;
 		for (part in name.split('/'))
 			if (part == '..' || part == '.') return false;
