@@ -7,61 +7,53 @@ import openfl.utils.Assets;
 // Things to trivialize some dumb stuff like splitting strings on older Lua
 //
 
+private enum KeyCheck
+{
+	JUST_PRESSED;
+	PRESSED;
+	JUST_RELEASED;
+}
+
 class ExtraFunctions
 {
+	/** Estado del boton extra de los controles moviles (equivale a SPACE). Seguro si no hay controles moviles. */
+	static function extraButtonCheck(mode:KeyCheck):Bool
+	{
+		if(!Controls.instance.mobileC) return false;
+
+		var mobile = MusicBeatState.getState().mobileControls;
+		if(mobile == null || mobile.buttonExtra == null) return false;
+
+		return switch(mode)
+		{
+			case JUST_PRESSED: mobile.buttonExtra.justPressed;
+			case PRESSED: mobile.buttonExtra.pressed;
+			case JUST_RELEASED: mobile.buttonExtra.justReleased;
+		}
+	}
+
+	static function keyboardCheck(name:String, mode:KeyCheck):Bool
+	{
+		name = name.toUpperCase();
+		var group:Dynamic = switch(mode)
+		{
+			case JUST_PRESSED: FlxG.keys.justPressed;
+			case PRESSED: FlxG.keys.pressed;
+			case JUST_RELEASED: FlxG.keys.justReleased;
+		}
+
+		var value:Bool = Reflect.getProperty(group, name) == true; // nombre invalido => false en vez de null
+		return (name == 'SPACE') ? (value || extraButtonCheck(mode)) : value;
+	}
+
 	public static function implement(funk:FunkinLua)
 	{
 		var lua:State = funk.lua;
 		// Keyboard & Gamepads
-		Lua_helper.add_callback(lua, "keyboardJustPressed", function(name:String)
-		{
-			switch (name.toUpperCase())
-			{
-				case 'SPACE':
-					var space = Reflect.getProperty(FlxG.keys.justPressed, 'SPACE');
-					var mobileShit:Bool = false;
-					if (Controls.instance.mobileC)
-						if (MusicBeatState.getState().mobileControls != null)
-							mobileShit = MusicBeatState.getState().mobileControls.buttonExtra.justPressed;
-					return space || mobileShit;
+		Lua_helper.add_callback(lua, "keyboardJustPressed", function(name:String) return keyboardCheck(name, JUST_PRESSED));
+		Lua_helper.add_callback(lua, "keyboardPressed", function(name:String) return keyboardCheck(name, PRESSED));
+		Lua_helper.add_callback(lua, "keyboardReleased", function(name:String) return keyboardCheck(name, JUST_RELEASED));
 
-				default:
-					return Reflect.getProperty(FlxG.keys.justPressed, name.toUpperCase());
-			}
-		});
-		Lua_helper.add_callback(lua, "keyboardPressed", function(name:String)
-		{
-			switch (name.toUpperCase())
-			{
-				case 'SPACE':
-					var space = Reflect.getProperty(FlxG.keys.pressed, 'SPACE');
-					var mobileShit:Bool = false;
-					if (Controls.instance.mobileC)
-						if (MusicBeatState.getState().mobileControls != null)
-							mobileShit = MusicBeatState.getState().mobileControls.buttonExtra.pressed;
-					return space || mobileShit;
-
-				default:
-					return Reflect.getProperty(FlxG.keys.pressed, name.toUpperCase());
-			}
-		});
-		Lua_helper.add_callback(lua, "keyboardReleased", function(name:String)
-		{
-			switch (name.toUpperCase())
-			{
-				case 'SPACE':
-					var space = Reflect.getProperty(FlxG.keys.justReleased, 'SPACE');
-					var mobileShit:Bool = false;
-					if (Controls.instance.mobileC)
-						if (MusicBeatState.getState().mobileControls != null)
-							mobileShit = MusicBeatState.getState().mobileControls.buttonExtra.justReleased;
-					return space || mobileShit;
-
-				default:
-					return Reflect.getProperty(FlxG.keys.justReleased, name.toUpperCase());
-			}
-		});
-	
 		Lua_helper.add_callback(lua, "anyGamepadJustPressed", function(name:String) return FlxG.gamepads.anyJustPressed(name.toUpperCase()));
 		Lua_helper.add_callback(lua, "anyGamepadPressed", function(name:String) return FlxG.gamepads.anyPressed(name.toUpperCase()));
 		Lua_helper.add_callback(lua, "anyGamepadReleased", function(name:String) return FlxG.gamepads.anyJustReleased(name.toUpperCase()));
@@ -109,12 +101,7 @@ class ExtraFunctions
 				case 'down': return PlayState.instance.controls.NOTE_DOWN_P;
 				case 'up': return PlayState.instance.controls.NOTE_UP_P;
 				case 'right': return PlayState.instance.controls.NOTE_RIGHT_P;
-				case 'space':
-					var mobileShit:Bool = false;
-					if (Controls.instance.mobileC)
-						if (MusicBeatState.getState().mobileControls != null)
-							mobileShit = MusicBeatState.getState().mobileControls.buttonExtra.justPressed;
-					return PlayState.instance.controls.justPressed('space') || mobileShit;
+				case 'space': return PlayState.instance.controls.justPressed('space') || extraButtonCheck(JUST_PRESSED);
 				default: return PlayState.instance.controls.justPressed(name);
 			}
 			return false;
@@ -126,12 +113,7 @@ class ExtraFunctions
 				case 'down': return PlayState.instance.controls.NOTE_DOWN;
 				case 'up': return PlayState.instance.controls.NOTE_UP;
 				case 'right': return PlayState.instance.controls.NOTE_RIGHT;
-				case 'space':
-					var mobileShit:Bool = false;
-					if (Controls.instance.mobileC)
-						if (MusicBeatState.getState().mobileControls != null)
-							mobileShit = MusicBeatState.getState().mobileControls.buttonExtra.pressed;
-					return PlayState.instance.controls.pressed('space') || mobileShit;
+				case 'space': return PlayState.instance.controls.pressed('space') || extraButtonCheck(PRESSED);
 				default: return PlayState.instance.controls.pressed(name);
 			}
 			return false;
@@ -143,12 +125,7 @@ class ExtraFunctions
 				case 'down': return PlayState.instance.controls.NOTE_DOWN_R;
 				case 'up': return PlayState.instance.controls.NOTE_UP_R;
 				case 'right': return PlayState.instance.controls.NOTE_RIGHT_R;
-				case 'space':
-					var mobileShit:Bool = false;
-					if (Controls.instance.mobileC)
-						if (MusicBeatState.getState().mobileControls != null)
-							mobileShit = MusicBeatState.getState().mobileControls.buttonExtra.justReleased;
-					return PlayState.instance.controls.justReleased('space') || mobileShit;
+				case 'space': return PlayState.instance.controls.justReleased('space') || extraButtonCheck(JUST_RELEASED);
 				default: return PlayState.instance.controls.justReleased(name);
 			}
 			return false;

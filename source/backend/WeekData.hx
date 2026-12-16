@@ -71,10 +71,11 @@ class WeekData {
 		this.weekBefore = weekFile.weekBefore;
 		this.storyName = weekFile.storyName;
 		this.weekName = weekFile.weekName;
-		this.startUnlocked = weekFile.startUnlocked;
-		this.hiddenUntilUnlocked = weekFile.hiddenUntilUnlocked;
-		this.hideStoryMode = weekFile.hideStoryMode;
-		this.hideFreeplay = weekFile.hideFreeplay;
+		// "== true": si el JSON no trae el campo queda en false en TODOS los targets (en JS quedaba null/undefined).
+		this.startUnlocked = weekFile.startUnlocked == true;
+		this.hiddenUntilUnlocked = weekFile.hiddenUntilUnlocked == true;
+		this.hideStoryMode = weekFile.hideStoryMode == true;
+		this.hideFreeplay = weekFile.hideFreeplay == true;
 		this.difficulties = weekFile.difficulties;
 
 		this.fileName = fileName;

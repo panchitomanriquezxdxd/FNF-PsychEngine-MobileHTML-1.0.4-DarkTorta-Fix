@@ -92,9 +92,7 @@ class HScript extends Iris
 		{
 			this.origin = filePath;
 			#if MODS_ALLOWED
-			var myFolder:Array<String> = filePath.split('/');
-			if(myFolder[0] + '/' == Paths.mods() && (Mods.currentModDirectory == myFolder[1] || Mods.getGlobalMods().contains(myFolder[1]))) //is inside mods folder
-				this.modFolder = myFolder[1];
+			this.modFolder = Mods.getModFolderFromPath(filePath); // is inside mods folder
 			#end
 		}
 		var scriptThing:String = file;
@@ -372,6 +370,11 @@ class HScript extends Iris
 				return false;
 			}
 			return PlayState.instance.luaTouchPadJustReleased(button);
+		});
+
+		set("touchPadReleased", function(button:Dynamic):Bool {
+			if(PlayState.instance.luaTouchPad == null) return false;
+			return PlayState.instance.luaTouchPadReleased(button);
 		});
 		#else
 		set('parentLua', null);

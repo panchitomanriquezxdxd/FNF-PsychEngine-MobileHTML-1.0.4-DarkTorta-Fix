@@ -1,4 +1,12 @@
 -- Lua stuff
+--
+-- Consejos rapidos:
+--  * Las funciones de este archivo son "hooks": el motor las llama solo si existen, borra las que no uses.
+--  * En los hooks que se pueden cancelar (onPause, onGameOver, onEndSong, ...) siempre termina con
+--    `return Function_Continue;` si no quieres cancelar nada. Devolver nil tambien cuenta como Continue.
+--  * Guarda los resultados de makeLuaSprite & co en etiquetas (tags) unicas y revisa luaSpriteExists(tag)
+--    antes de tocarlas, asi un script no rompe a otro.
+--  * Para stages mira TemplateStage.lua (se coloca en mods/<tu mod>/stages/<nombre del stage>.lua).
 
 function onCreate()
 	-- Triggered when the lua file is started, some variables weren't created yet
@@ -55,8 +63,9 @@ function onCountdownTick(counter)
 end
 
 function onSpawnNote(id, data, type, isSustainNote, strumTime)
-	--You can use id to get other properties from notes, for example:
-	--getPropertyFromGroup('notes', id, 'texture')
+	-- You can use id to get other properties from notes, for example:
+	-- getPropertyFromGroup('notes', id, 'texture')
+	-- (la nota recien creada siempre esta en el indice 0 del grupo 'notes' cuando se llama este hook)
 end
 
 function onSongStart()
@@ -131,6 +140,27 @@ end
 function onGhostTap(key)
 	-- Player pressed a button, but there was no note to hit and "Ghost Tapping" is enabled (ghost tap)
 	-- "key" can be: 0 - left, 1 - down, 2 - up, 3 - right
+end
+
+
+-- Mobile / touch controls (solo se llaman cuando se juega con los controles tactiles)
+-- `mobileC` es true si los controles moviles estan activos, `mobileControlsMode` es 'left', 'right', 'custom' o 'hitbox'.
+-- Los botones extra se consultan con extraButtonPressed/JustPressed/JustReleased/Released(['second']).
+-- Para un TouchPad propio usa addTouchPad(dpad, action), touchPadPressed(id), touchPadJustPressed(id), touchPadReleased(id)...
+function onButtonPressPre(button)
+	-- Called before the touch button press calculations
+end
+
+function onButtonPress(button)
+	-- Called after the touch button press calculations
+end
+
+function onButtonReleasePre(button)
+	-- Called before the touch button release calculations
+end
+
+function onButtonRelease(button)
+	-- Called after the touch button release calculations
 end
 
 

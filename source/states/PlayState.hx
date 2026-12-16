@@ -1,8 +1,5 @@
 package states;
 
-#if target.threaded
-import sys.thread.Thread;
-#end
 import backend.Highscore;
 import backend.StageData;
 import backend.WeekData;
@@ -269,11 +266,6 @@ class PlayState extends MusicBeatState
 	// Callbacks for stages
 	public var startCallback:Void->Void = null;
 	public var endCallback:Void->Void = null;
-
-	private var shutdownThread:Bool = false;
-	private var gameFroze:Bool = false;
-	private var requiresSyncing:Bool = false;
-	private var lastCorrectSongPos:Float = -1.0;
 
 	private static var _lastLoadedModDirectory:String = '';
 	public static var nextReloadAll:Bool = false;
@@ -1306,8 +1298,6 @@ class PlayState extends MusicBeatState
 		#end
 		setOnScripts('songLength', songLength);
 		callOnScripts('onSongStart');
-
-		runSongSyncThread();
 	}
 
 	private var noteTypes:Array<String> = [];
@@ -1646,7 +1636,6 @@ class PlayState extends MusicBeatState
 			paused = false;
 			callOnScripts('onResume');
 			resetRPC(startTimer != null && startTimer.finished);
-			runSongSyncThread();
 		}
 	}
 
@@ -1658,8 +1647,6 @@ class PlayState extends MusicBeatState
 		{
 			resetRPC(Conductor.songPosition > 0.0);
 		}
-		shutdownThread = false;
-		runSongSyncThread();
 	}
 
 	override public function onFocusLost():Void
@@ -1669,7 +1656,6 @@ class PlayState extends MusicBeatState
 		{
 			DiscordClient.changePresence(detailsPausedText, SONG.song + " (" + storyDifficultyText + ")", iconP2.getCharacter());
 		}
-		shutdownThread = true;
 	}
 	#end
 
@@ -1744,7 +1730,7 @@ class PlayState extends MusicBeatState
 			botplayTxt.alpha = 1 - Math.sin((Math.PI * botplaySine) / 180);
 		}
 
-		if (controls.PAUSE #if android || FlxG.android.justReleased.BACK #end && startedCountdown && canPause)
+		if ((controls.PAUSE #if android || FlxG.android.justReleased.BACK #end) && startedCountdown && canPause)
 		{
 			var ret:Dynamic = callOnScripts('onPause', null, true);
 			if(ret != LuaUtils.Function_Stop) {
@@ -1770,22 +1756,19 @@ class PlayState extends MusicBeatState
 
 		if (startedCountdown && !paused)
 		{
-			// ORIGINAL 1.0.4 / P-Slice sin cambios de precision, solo correccion rapida cuando baja fps
-			var previousSongPosition:Float = Conductor.songPosition;
 			Conductor.songPosition += elapsed * 1000 * playbackRate;
 			if (Conductor.songPosition >= Conductor.offset)
 			{
 				var realTime:Float = FlxG.sound.music.time + Conductor.offset;
-				Conductor.songPosition = FlxMath.lerp(Conductor.songPosition, realTime, 0.15); // 15% realTime = visual 120 + fix rapido 50ms // 85% old + 15% real = visual 120 + precision original con fix rapido
 				var timeDiff:Float = Math.abs(realTime - Conductor.songPosition);
-				// Si se desincroniza por bajon de fps (de 144 a 70 = 50-100ms diff), corregir rapido a realTime
-				if (timeDiff > 30 * playbackRate) // 30ms para menos microtironcitos
+
+				// Desync grande (lag spike, audio que se atraso): saltar directo al tiempo real.
+				// Desync chico: acercarse suavemente, independiente del framerate (antes era 0.15 fijo por frame).
+				if (timeDiff > 30 * playbackRate)
 					Conductor.songPosition = realTime;
-				else if (timeDiff > 1000 * playbackRate)
-					Conductor.songPosition = Conductor.songPosition + 1000 * FlxMath.signOf(timeDiff);
+				else
+					Conductor.songPosition = FlxMath.lerp(Conductor.songPosition, realTime, 1 - Math.exp(-elapsed * 10));
 			}
-			// FIX 60fps: quitado clamp, es lo unico que mantiene notas a 60
-			// if (Conductor.songPosition < previousSongPosition) Conductor.songPosition = previousSongPosition;
 		}
 
 		if (startingSong)
@@ -3282,8 +3265,6 @@ class PlayState extends MusicBeatState
 
 		NoteSplash.configs.clear();
 		instance = null;
-		shutdownThread = true;
-		FlxG.signals.preUpdate.remove(checkForResync);
 		super.destroy();
 	}
 
@@ -3735,13 +3716,11 @@ class PlayState extends MusicBeatState
 	}
 
 	public function makeLuaTouchPad(DPadMode:String, ActionMode:String) {
-		if(members.contains(luaTouchPad)) return;
-
-		if(!variables.exists("luaTouchPad"))
-			variables.set("luaTouchPad", luaTouchPad);
+		if(luaTouchPad != null && members.contains(luaTouchPad)) return;
 
 		luaTouchPad = new TouchPad(DPadMode, ActionMode, NONE);
 		luaTouchPad.alpha = ClientPrefs.data.controlsAlpha;
+		variables.set("luaTouchPad", luaTouchPad); // antes se guardaba ANTES de crearlo (siempre null)
 	}
 	
 	public function addLuaTouchPad() {
@@ -3758,10 +3737,11 @@ class PlayState extends MusicBeatState
 
 	public function removeLuaTouchPad() {
 		if (luaTouchPad != null) {
+			remove(luaTouchPad, true);
 			luaTouchPad.kill();
 			luaTouchPad.destroy();
-			remove(luaTouchPad);
 			luaTouchPad = null;
+			variables.remove("luaTouchPad");
 		}
 	}
 
@@ -3816,7 +3796,7 @@ class PlayState extends MusicBeatState
 	public function luaTouchPadReleased(button:Dynamic):Bool {
 		if(luaTouchPad != null) {
 			if(Std.isOfType(button, String))
-				return luaTouchPad.buttonJustReleased(MobileInputID.fromString(button));
+				return luaTouchPad.buttonReleased(MobileInputID.fromString(button));
 			else if(Std.isOfType(button, Array)){
 				var FUCK:Array<String> = button;
 				var idArray:Array<MobileInputID> = [];
@@ -3827,37 +3807,5 @@ class PlayState extends MusicBeatState
 				return false;
 		}
 		return false;
-	}
-
-	function checkForResync()
-	{
-		if (endingSong || paused || shutdownThread)
-			return;
-
-		// rollback quitado
-
-		gameFroze = false;
-	}
-
-	public function runSongSyncThread()
-	{
-		#if target.threaded
-		Thread.create(function()
-		{
-			while (!endingSong && !paused && !shutdownThread)
-			{
-				if (requiresSyncing)
-					continue;
-
-				// rollback quitado
-				gameFroze = true;
-
-				Sys.sleep(0.25);
-			}
-		});
-		#end
-
-		if (!FlxG.signals.preUpdate.has(checkForResync))
-			FlxG.signals.preUpdate.add(checkForResync);
 	}
 }

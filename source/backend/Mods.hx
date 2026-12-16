@@ -91,6 +91,29 @@ class Mods
 		return mergedList;
 	}
 
+	/**
+	 * Devuelve el nombre del mod al que pertenece un script (o null si no esta dentro de la carpeta mods).
+	 * Paths.mods() ahora es una ruta absoluta (Sys.getCwd()), asi que ya no se puede comparar con el literal 'mods/'.
+	 */
+	public static function getModFolderFromPath(scriptPath:String):String
+	{
+		#if MODS_ALLOWED
+		if(scriptPath == null || scriptPath.length == 0) return null;
+
+		var root:String = Paths.mods().replace('\\', '/');
+		var path:String = scriptPath.replace('\\', '/');
+		if(root.length == 0 || !path.startsWith(root)) return null;
+
+		var parts:Array<String> = path.substr(root.length).split('/');
+		if(parts.length < 2) return null; // un archivo suelto en mods/, no dentro de un mod
+
+		var folder:String = parts[0];
+		if(currentModDirectory == folder || getGlobalMods().contains(folder))
+			return folder;
+		#end
+		return null;
+	}
+
 	inline static function _exists(path:String):Bool
 	{
 		#if (sys || (html5 && MODS_ALLOWED))

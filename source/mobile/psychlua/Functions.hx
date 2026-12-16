@@ -39,9 +39,9 @@ class MobileFunctions
 	public static function implement(funk:FunkinLua)
 	{
 		var lua:State = funk.lua;
-		Lua_helper.add_callback(lua, 'mobileC', Controls.instance.mobileC);
-
-		Lua_helper.add_callback(lua, 'mobileControlsMode', getMobileControlsAsString());
+		// Son valores, no funciones: con add_callback `if mobileC then` era siempre verdadero (era un callback).
+		funk.set('mobileC', Controls.instance.mobileC);
+		funk.set('mobileControlsMode', getMobileControlsAsString());
 
 		Lua_helper.add_callback(lua, "extraButtonPressed", (button:String) ->
 		{

@@ -74,10 +74,8 @@ class FunkinLua {
 		var game:PlayState = PlayState.instance;
 		if(game != null) game.luaArray.push(this);
 
-		var myFolder:Array<String> = this.scriptName.split('/');
 		#if MODS_ALLOWED
-		if(myFolder[0] + '/' == Paths.mods() && (Mods.currentModDirectory == myFolder[1] || Mods.getGlobalMods().contains(myFolder[1]))) //is inside mods folder
-			this.modFolder = myFolder[1];
+		this.modFolder = Mods.getModFolderFromPath(this.scriptName); // is inside mods folder
 		#end
 
 		// Lua shit
@@ -1609,6 +1607,8 @@ class FunkinLua {
 				#else
 				luaTrace('$scriptName\n$resultStr', true, false, FlxColor.RED);
 				#end
+				closed = true;
+				Lua.close(lua); // antes el estado de Lua quedaba filtrado en memoria
 				lua = null;
 				return;
 			}
@@ -1658,7 +1658,8 @@ class FunkinLua {
 			var result:Dynamic = cast Convert.fromLua(lua, -1);
 			if (result == null) result = LuaUtils.Function_Continue;
 
-			Lua.pop(lua, 1);
+			// El script pudo cerrarse a si mismo durante el pcall (removeLuaScript / close) y dejar lua en null.
+			if(lua != null) Lua.pop(lua, 1);
 			if(closed) stop();
 			return result;
 		}
@@ -1751,7 +1752,7 @@ class FunkinLua {
 			if(deprecated && !getBool('luaDeprecatedWarnings')) {
 				return;
 			}
-			PlayState.instance.addTextToDebug(text, color);
+			if(PlayState.instance != null) PlayState.instance.addTextToDebug(text, color);
 		}
 	}
 
@@ -1814,7 +1815,6 @@ class FunkinLua {
 		}
 
 		return v;
-		return null;
 	}
 
 	public function addLocalCallback(name:String, myFunction:Dynamic)

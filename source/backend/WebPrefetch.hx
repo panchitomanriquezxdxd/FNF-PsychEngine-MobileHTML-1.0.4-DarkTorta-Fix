@@ -82,8 +82,18 @@ class WebPrefetch
 		return false;
 	}
 
-	static function load(id:String, type:AssetType, done:Bool->Void):Void
+	static function load(id:String, type:AssetType, doneOnce:Bool->Void):Void
 	{
+		// Evita contar dos veces el mismo archivo (p. ej. si un callback lanza una excepcion
+		// despues de que la descarga ya termino y caemos en el catch de abajo).
+		var called:Bool = false;
+		function done(ok:Bool):Void
+		{
+			if (called) return;
+			called = true;
+			doneOnce(ok);
+		}
+
 		try
 		{
 			switch (type)
