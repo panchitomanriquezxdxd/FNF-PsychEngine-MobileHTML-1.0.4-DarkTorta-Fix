@@ -49,6 +49,14 @@ jobs:
           haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git cbf91e2180fd2e374924fe74844086aab7891666 --quiet
           haxelib list
 
+      - name: Install audio converter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Convert bundled OGG assets to MP3
+        run: python3 scripts/convert_ogg_to_mp3.py assets
+
       - name: Build
         run: haxelib run lime build html5 -release -D officialBuild
 
