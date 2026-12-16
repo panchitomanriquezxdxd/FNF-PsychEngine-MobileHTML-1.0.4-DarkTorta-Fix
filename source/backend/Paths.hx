@@ -274,6 +274,9 @@ class Paths
 			}
 		}
 
+		// Let OpenFL manage browser textures. Manually creating and disposing Stage3D
+		// textures here can leave mod stage graphics black on HTML5/WebGL.
+		#if !html5
 		if (allowGPU && ClientPrefs.data.cacheOnGPU && bitmap.image != null)
 		{
 			bitmap.lock();
@@ -288,6 +291,7 @@ class Paths
 			bitmap.image = null;
 			bitmap.readable = true;
 		}
+		#end
 
 		var graph:FlxGraphic = FlxGraphic.fromBitmapData(bitmap, false, file);
 		graph.persist = true;
