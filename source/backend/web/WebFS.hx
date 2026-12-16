@@ -59,19 +59,21 @@ class WebFS
 		return i < 0 ? '' : path.substr(0, i);
 	}
 
-	/** Browsers ship .mp3 builds but mods usually ship .ogg (and the other way around): accept either. */
+	/** Accept MP3 and OGG interchangeably, including uppercase extensions in imported mods. */
 	static function resolve(path:String):String
 	{
 		if (files.exists(path)) return path;
-		if (path.endsWith('.mp3'))
+		var lower = path.toLowerCase();
+		var alternate:String = null;
+		if (lower.endsWith('.mp3')) alternate = path.substr(0, path.length - 4) + '.ogg';
+		else if (lower.endsWith('.ogg')) alternate = path.substr(0, path.length - 4) + '.mp3';
+		if (alternate != null && files.exists(alternate)) return alternate;
+
+		// ZIP entries may use uppercase or mixed-case file names/extensions.
+		for (candidate in files.keys())
 		{
-			var alt = path.substr(0, path.length - 4) + '.ogg';
-			if (files.exists(alt)) return alt;
-		}
-		else if (path.endsWith('.ogg'))
-		{
-			var alt = path.substr(0, path.length - 4) + '.mp3';
-			if (files.exists(alt)) return alt;
+			if (candidate.toLowerCase() == lower) return candidate;
+			if (alternate != null && candidate.toLowerCase() == alternate.toLowerCase()) return candidate;
 		}
 		return path;
 	}
