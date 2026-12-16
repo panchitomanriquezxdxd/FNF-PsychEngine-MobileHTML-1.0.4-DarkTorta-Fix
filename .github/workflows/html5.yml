@@ -33,7 +33,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/haxelib
-          key: haxelib-html5-${{ hashFiles('.github/workflows/html5.yml') }}
+          key: haxelib-html5-${{ hashFiles('.github/workflows/html5.yml') }}-funkvis-22b1ce0
 
       # Same libraries as setup/unix.sh, minus the native-only ones
       # (linc_luajit, hxvlc, hxdiscord_rpc), which the web build doesn't use.
