@@ -247,8 +247,12 @@ class Main extends Sprite
 	function toggleFullScreen(event:KeyboardEvent) {
 		if (Controls.instance.justReleased('fullscreen')) {
 			#if html5
-				if (Browser.document.fullscreenElement != null)
-					Reflect.callMethod(Browser.document, Reflect.field(Browser.document, 'exitFullscreen'), []);
+				var document:Dynamic = Browser.document;
+				if (Reflect.field(document, 'fullscreenElement') != null) {
+					var exit:Dynamic = Reflect.field(document, 'exitFullscreen');
+					if (exit == null) exit = Reflect.field(document, 'webkitExitFullscreen');
+					if (exit != null) Reflect.callMethod(document, exit, []);
+				}
 				else
 					requestBrowserFullscreen(event);
 			#else
