@@ -35,6 +35,19 @@ jobs:
           path: ~/haxelib
           key: haxelib-html5-${{ hashFiles('.github/workflows/html5.yml') }}-funkvis-22b1ce0
 
+      - name: Remove stale haxelib cache
+        shell: bash
+        run: |
+          CACHE_MARKER="$HOME/haxelib/.html5-cache-key"
+          EXPECTED_CACHE_KEY="funkvis-22b1ce0-lime-flixel-html5-v2"
+          if [ -d "$HOME/haxelib" ] && [ ! -f "$CACHE_MARKER" ]; then
+            echo "Legacy haxelib cache detected; removing it."
+            rm -rf "$HOME/haxelib"
+          elif [ -f "$CACHE_MARKER" ] && [ "$(cat "$CACHE_MARKER")" != "$EXPECTED_CACHE_KEY" ]; then
+            echo "Outdated haxelib cache detected; removing it."
+            rm -rf "$HOME/haxelib"
+          fi
+
       # Same libraries as setup/unix.sh, minus the native-only ones
       # (linc_luajit, hxvlc, hxdiscord_rpc), which the web build doesn't use.
       - name: Install dependencies
@@ -50,6 +63,7 @@ jobs:
           haxelib git funkin.vis https://github.com/FunkinCrew/funkVis 22b1ce089dd924f15cdc4632397ef3504d464e90 --quiet --skip-dependencies
           haxelib git grig.audio https://gitlab.com/haxe-grig/grig.audio.git cbf91e2180fd2e374924fe74844086aab7891666 --quiet
           haxelib list
+          printf '%s' 'funkvis-22b1ce0-lime-flixel-html5-v2' > ~/haxelib/.html5-cache-key
 
       - name: Build
         run: haxelib run lime build html5 -release -D officialBuild
