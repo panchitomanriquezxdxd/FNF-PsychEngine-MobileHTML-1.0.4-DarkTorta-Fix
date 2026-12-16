@@ -1775,7 +1775,7 @@ class FunkinLua {
 	function findScript(scriptFile:String, ext:String = '.lua')
 	{
 		if(scriptFile == null) return null;
-		scriptFile = StringTools.trim(StringTools.replace(scriptFile, '\\\\', '/'));
+		scriptFile = StringTools.trim(StringTools.replace(scriptFile, '\\', '/'));
 		if(scriptFile.length == 0) return null;
 		while(scriptFile.startsWith('./')) scriptFile = scriptFile.substr(2);
 		if(ext == null || ext.length == 0) ext = '.lua';
