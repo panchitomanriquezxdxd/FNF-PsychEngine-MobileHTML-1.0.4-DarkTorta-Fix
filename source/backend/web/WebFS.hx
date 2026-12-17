@@ -309,6 +309,19 @@ class WebFS
 	public static function getMountedMods():Array<String>
 		return [for (k in mounted.keys()) k];
 
+	/** Returns only the Lua scripts belonging to a mounted mod. An empty list means
+	 *  the mod does not need the HTML5 Lua translation/runtime to be initialized.
+	 */
+	public static function getLuaScripts(modName:String):Array<String>
+	{
+		var paths = mounted.get(modName);
+		if (paths == null) return [];
+		return [for (path in paths) if (path.toLowerCase().endsWith('.lua')) path];
+	}
+
+	public static function hasLuaScripts(modName:String):Bool
+		return getLuaScripts(modName).length > 0;
+
 	/** Reject archive paths that could escape the virtual mod directory. */
 	static function isSafeZipEntry(name:String):Bool
 	{
