@@ -1,6 +1,11 @@
 package backend.web;
 
 #if html5
+import flixel.FlxSprite;
+import flixel.FlxCamera;
+import states.PlayState;
+import backend.Paths;
+
 /**
  * Lazy Lua 5.1 WebAssembly runtime for browser builds.
  *
@@ -18,6 +23,7 @@ class WebLuaRuntime
 	static var pending:Dynamic = null;
 	static var loadError:String = null;
 	static var loadedScripts:Map<String, Bool> = [];
+	static var luaSprites:Map<String, FlxSprite> = [];
 
 	public static inline function isReady():Bool
 		return instance != null;
@@ -52,6 +58,7 @@ class WebLuaRuntime
 				.then(function(lua:Dynamic)
 				{
 					instance = lua;
+					registerPsychCallbacks();
 					return true;
 				});
 
@@ -130,6 +137,7 @@ class WebLuaRuntime
 		}
 		pending = null;
 		loadedScripts = [];
+		luaSprites = [];
 		loadError = null;
 	}
 }
