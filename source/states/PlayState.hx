@@ -3407,7 +3407,7 @@ class PlayState extends MusicBeatState
 	{
 		#if html5
 		// Imported browser mods live in WebFS rather than the native filesystem.
-		if (!WebLuaRuntime.isReady()) return false;
+		// loadScript queues the source until the asynchronous WebAssembly VM is ready.
 		var suffix = '/' + WebFS.norm(luaFile);
 		for (mod in WebFS.getMountedMods())
 		{
