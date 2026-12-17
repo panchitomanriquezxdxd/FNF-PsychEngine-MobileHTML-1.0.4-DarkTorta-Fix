@@ -15,10 +15,26 @@ class NoteTypesConfig
 
 	public static function loadNoteTypeData(name:String)
 	{
+		if(name == null || name.trim().length == 0) return null;
 		if(noteTypesData.exists(name)) return noteTypesData.get(name);
 
+		// A custom note type file is optional. Missing files must be cached and
+		// returned immediately; continuing with a null string crashes in
+		// CoolUtil.listFromString()/trim() on HTML5.
 		var str:String = Paths.getTextFromFile('custom_notetypes/$name.txt');
-		if(str == null || !str.contains(':') || !str.contains('=')) noteTypesData.set(name, null);
+		if(str == null)
+		{
+			noteTypesData.set(name, null);
+			return null;
+		}
+
+		str = str.trim();
+		// A valid config can use either ':' or '=' as its separator.
+		if(str.length == 0 || (!str.contains(':') && !str.contains('=')))
+		{
+			noteTypesData.set(name, null);
+			return null;
+		}
 
 		var parsed:Array<NoteTypeProperty> = [];
 		var lines:Array<String> = CoolUtil.listFromString(str);
