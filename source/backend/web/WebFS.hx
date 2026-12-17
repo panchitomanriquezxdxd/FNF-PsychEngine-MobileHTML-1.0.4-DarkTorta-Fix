@@ -426,7 +426,17 @@ class WebFS
 			else
 			{
 				mounted.set(modName, paths);
-				decode([for (p in paths) if (!isLazy(p)) p], (d, t) -> onStatus('Preparing $modName ($d/$t)'), () -> done(modName));
+				decode([for (p in paths) if (!isLazy(p)) p], (d, t) -> onStatus('Preparing $modName ($d/$t)'), function()
+				{
+					// Keep ordinary mods lightweight: download and initialize the Lua VM only when this mod contains .lua files.
+					if (hasLuaScripts(modName))
+						WebLuaRuntime.initialize(function(ok)
+						{
+							if (!ok) trace('WebFS: Lua scripts found in $modName, but the Lua 5.1 runtime could not be initialized.');
+							done(modName);
+						});
+					else done(modName);
+				});
 			}
 		}
 		slice();
