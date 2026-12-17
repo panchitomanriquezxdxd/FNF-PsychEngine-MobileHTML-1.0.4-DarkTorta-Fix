@@ -1,4 +1,8 @@
 package states;
+#if html5
+import backend.web.WebFS;
+import backend.web.WebLuaRuntime;
+#end
 
 #if target.threaded
 import sys.thread.Thread;
@@ -3375,27 +3379,43 @@ class PlayState extends MusicBeatState
 		callOnScripts('onSectionHit');
 	}
 
-	#if LUA_ALLOWED
+	#if (LUA_ALLOWED || html5)
 	public function startLuasNamed(luaFile:String)
 	{
-		#if MODS_ALLOWED
-		var luaToLoad:String = Paths.modFolders(luaFile);
-		if(!FileSystem.exists(luaToLoad))
-			luaToLoad = Paths.getSharedPath(luaFile);
-
-		if(FileSystem.exists(luaToLoad))
-		#elseif sys
-		var luaToLoad:String = Paths.getSharedPath(luaFile);
-		if(OpenFlAssets.exists(luaToLoad))
-		#end
+		#if html5
+		// Imported browser mods live in WebFS rather than the native filesystem.
+		if (!WebLuaRuntime.isReady()) return false;
+		var suffix = '/' + WebFS.norm(luaFile);
+		for (mod in WebFS.getMountedMods())
 		{
-			for (script in luaArray)
-				if(script.scriptName == luaToLoad) return false;
-
-			new FunkinLua(luaToLoad);
-			return true;
+			for (path in WebFS.getLuaScripts(mod))
+			{
+				if (path.endsWith(suffix))
+					return WebLuaRuntime.loadScript(path, WebFS.getContent(path));
+			}
 		}
 		return false;
+		#else
+		#if MODS_ALLOWED
+				var luaToLoad:String = Paths.modFolders(luaFile);
+				if(!FileSystem.exists(luaToLoad))
+					luaToLoad = Paths.getSharedPath(luaFile);
+		
+				if(FileSystem.exists(luaToLoad))
+				#elseif sys
+				var luaToLoad:String = Paths.getSharedPath(luaFile);
+				if(OpenFlAssets.exists(luaToLoad))
+				#end
+				{
+					for (script in luaArray)
+						if(script.scriptName == luaToLoad) return false;
+		
+					new FunkinLua(luaToLoad);
+					return true;
+				}
+				return false;
+			}
+		#end
 	}
 	#end
 
@@ -3454,7 +3474,9 @@ class PlayState extends MusicBeatState
 
 	public function callOnLuas(funcToCall:String, args:Array<Dynamic> = null, ignoreStops = false, exclusions:Array<String> = null, excludeValues:Array<Dynamic> = null):Dynamic {
 		var returnVal:Dynamic = LuaUtils.Function_Continue;
-		#if LUA_ALLOWED
+		#if html5
+		return WebLuaRuntime.call(funcToCall, args);
+		#elseif LUA_ALLOWED
 		if(args == null) args = [];
 		if(exclusions == null) exclusions = [];
 		if(excludeValues == null) excludeValues = [LuaUtils.Function_Continue];
@@ -3536,7 +3558,9 @@ class PlayState extends MusicBeatState
 	}
 
 	public function setOnLuas(variable:String, arg:Dynamic, exclusions:Array<String> = null) {
-		#if LUA_ALLOWED
+		#if html5
+		WebLuaRuntime.set(variable, arg);
+		#elseif LUA_ALLOWED
 		if(exclusions == null) exclusions = [];
 		for (script in luaArray) {
 			if(exclusions.contains(script.scriptName))
