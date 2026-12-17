@@ -3263,7 +3263,10 @@ class PlayState extends MusicBeatState
 			resetSubState();
 		}
 
-		#if LUA_ALLOWED
+		#if html5
+		WebLuaRuntime.call("onDestroy", []);
+		WebLuaRuntime.shutdown();
+		#elseif LUA_ALLOWED
 		for (lua in luaArray)
 		{
 			lua.call('onDestroy', []);
