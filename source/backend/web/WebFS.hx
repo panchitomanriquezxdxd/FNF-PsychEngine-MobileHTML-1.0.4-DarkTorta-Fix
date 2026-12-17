@@ -319,6 +319,23 @@ class WebFS
 		return [for (path in paths) if (path.toLowerCase().endsWith('.lua')) path];
 	}
 
+	/** Finds a mounted mod asset by its relative asset path, preserving the mod's real path. */
+	public static function findFile(path:String):String
+	{
+		path = norm(path);
+		if (path.length == 0) return null;
+		if (files.exists(resolve(path))) return resolve(path);
+		var suffix = '/' + path;
+		for (mod in mounted.keys())
+		{
+			var paths = mounted.get(mod);
+			for (candidate in paths)
+				if (candidate == path || candidate.endsWith(suffix))
+					return candidate;
+		}
+		return null;
+	}
+
 	public static function hasLuaScripts(modName:String):Bool
 		return getLuaScripts(modName).length > 0;
 
