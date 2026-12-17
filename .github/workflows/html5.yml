@@ -47,17 +47,10 @@ jobs:
       - name: Install audio converter
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg optipng jpegoptim
+          sudo apt-get install -y ffmpeg
 
       - name: Convert bundled OGG assets to MP3
         run: python3 scripts/convert_ogg_to_mp3.py assets
-
-      - name: Optimize bundled sprites and images without resizing
-        run: |
-          # Preserve sprite-sheet dimensions and alpha: PNG optimization is lossless.
-          find assets -type f \( -iname '*.png' \) -print0 | xargs -0 -r optipng -o2 -strip all
-          # Recompress JPEGs at quality 90 while preserving their dimensions.
-          find assets -type f \( -iname '*.jpg' -o -iname '*.jpeg' \) -print0 | xargs -0 -r jpegoptim --max=90 --strip-all --preserve
 
       - name: Build
         run: haxelib run lime build html5 -release -D officialBuild
