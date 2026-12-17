@@ -85,27 +85,33 @@ class WebLuaRuntime
 		}
 	}
 
+	static function setGlobal(global:Dynamic, name:String, value:Dynamic):Void
+	{
+		var setter = Reflect.field(global, "set");
+		Reflect.callMethod(global, setter, [name, value]);
+	}
+
 	/** Registers the browser-safe core of the Psych Lua API. */
 	static function registerPsychCallbacks():Void
 	{
 		if (instance == null) return;
 		var g:Dynamic = instance.global;
-		g.set("debugPrint", function(message:Dynamic, ?color:Dynamic) trace(Std.string(message)));
-		g.set("makeLuaSprite", function(tag:String, image:String, ?x:Float = 0, ?y:Float = 0)
+		setGlobal(g, "debugPrint", function(message:Dynamic, ?color:Dynamic) trace(Std.string(message)));
+		setGlobal(g, "makeLuaSprite", function(tag:String, image:String, ?x:Float = 0, ?y:Float = 0)
 		{
 			var sprite = new FlxSprite(x, y);
 			if (image != null && image.length > 0) sprite.loadGraphic(Paths.image(image));
 			luaSprites.set(tag, sprite);
 			return true;
 		});
-		g.set("makeAnimatedLuaSprite", function(tag:String, image:String, ?x:Float = 0, ?y:Float = 0)
+		setGlobal(g, "makeAnimatedLuaSprite", function(tag:String, image:String, ?x:Float = 0, ?y:Float = 0)
 		{
 			var sprite = new FlxSprite(x, y);
 			if (image != null && image.length > 0) sprite.frames = Paths.getSparrowAtlas(image);
 			luaSprites.set(tag, sprite);
 			return true;
 		});
-		g.set("addLuaSprite", function(tag:String, ?front:Bool = false)
+		setGlobal(g, "addLuaSprite", function(tag:String, ?front:Bool = false)
 		{
 			var sprite = luaSprites.get(tag);
 			var game = PlayState.instance;
@@ -117,7 +123,7 @@ class WebLuaRuntime
 			}
 			return sprite != null;
 		});
-		g.set("removeLuaSprite", function(tag:String, ?destroy:Bool = true)
+		setGlobal(g, "removeLuaSprite", function(tag:String, ?destroy:Bool = true)
 		{
 			var sprite = luaSprites.get(tag);
 			if (sprite != null)
@@ -127,13 +133,13 @@ class WebLuaRuntime
 			}
 			return sprite != null;
 		});
-		g.set("scaleObject", function(tag:String, x:Float, y:Float)
+		setGlobal(g, "scaleObject", function(tag:String, x:Float, y:Float)
 		{
 			var sprite = luaSprites.get(tag);
 			if (sprite != null) { sprite.scale.set(x, y); sprite.updateHitbox(); }
 			return sprite != null;
 		});
-		g.set("setObjectCamera", function(tag:String, camera:String)
+		setGlobal(g, "setObjectCamera", function(tag:String, camera:String)
 		{
 			var sprite = luaSprites.get(tag);
 			var game = PlayState.instance;
@@ -144,47 +150,47 @@ class WebLuaRuntime
 			}
 			return false;
 		});
-		g.set("setScrollFactor", function(tag:String, x:Float, ?y:Float = Math.NaN)
+		setGlobal(g, "setScrollFactor", function(tag:String, x:Float, ?y:Float)
 		{
 			var sprite = luaSprites.get(tag);
-			if (sprite != null) sprite.scrollFactor.set(x, Math.isNaN(y) ? x : y);
+			if (sprite != null) sprite.scrollFactor.set(x, y == null ? x : y);
 			return sprite != null;
 		});
-		g.set("addAnimationByPrefix", function(tag:String, name:String, prefix:String, ?fps:Int = 24, ?loop:Bool = true)
+		setGlobal(g, "addAnimationByPrefix", function(tag:String, name:String, prefix:String, ?fps:Int = 24, ?loop:Bool = true)
 		{
 			var sprite = luaSprites.get(tag);
 			if (sprite != null) sprite.animation.addByPrefix(name, prefix, fps, loop);
 			return sprite != null;
 		});
-		g.set("objectPlayAnimation", function(tag:String, name:String, ?force:Bool = false)
+		setGlobal(g, "objectPlayAnimation", function(tag:String, name:String, ?force:Bool = false)
 		{
 			var sprite = luaSprites.get(tag);
 			if (sprite != null) sprite.animation.play(name, force);
 			return sprite != null;
 		});
-		g.set("getProperty", function(path:String)
+		setGlobal(g, "getProperty", function(path:String)
 		{
 			var parts = path.split(".");
 			var sprite = parts.length > 0 ? luaSprites.get(parts[0]) : null;
 			return sprite != null ? getPath(sprite, parts.slice(1).join(".")) : getPath(PlayState.instance, path);
 		});
-		g.set("setProperty", function(path:String, value:Dynamic)
+		setGlobal(g, "setProperty", function(path:String, value:Dynamic)
 		{
 			var parts = path.split(".");
 			var sprite = parts.length > 0 ? luaSprites.get(parts[0]) : null;
 			return sprite != null ? setPath(sprite, parts.slice(1).join("."), value) : setPath(PlayState.instance, path, value);
 		});
-		g.set("getPropertyFromClass", function(className:String, field:String)
+		setGlobal(g, "getPropertyFromClass", function(className:String, field:String)
 		{
 			var cls = Type.resolveClass(className);
 			return cls == null ? null : getPath(cls, field);
 		});
-		g.set("setPropertyFromClass", function(className:String, field:String, value:Dynamic)
+		setGlobal(g, "setPropertyFromClass", function(className:String, field:String, value:Dynamic)
 		{
 			var cls = Type.resolveClass(className);
 			return cls == null ? null : setPath(cls, field, value);
 		});
-		g.set("getPropertyFromGroup", function(group:String, index:Int, field:String)
+		setGlobal(g, "getPropertyFromGroup", function(group:String, index:Int, field:String)
 		{
 			var collection:Dynamic = getPath(PlayState.instance, group);
 			if (collection == null) return null;
@@ -192,7 +198,7 @@ class WebLuaRuntime
 			if (!Std.isOfType(collection, Array) || index < 0 || index >= collection.length) return null;
 			return getPath(collection[index], field);
 		});
-		g.set("setPropertyFromGroup", function(group:String, index:Int, field:String, value:Dynamic)
+		setGlobal(g, "setPropertyFromGroup", function(group:String, index:Int, field:String, value:Dynamic)
 		{
 			var collection:Dynamic = getPath(PlayState.instance, group);
 			if (collection == null) return null;
@@ -200,22 +206,22 @@ class WebLuaRuntime
 			if (!Std.isOfType(collection, Array) || index < 0 || index >= collection.length) return null;
 			return setPath(collection[index], field, value);
 		});
-		g.set("triggerEvent", function(name:String, ?value1:String = "", ?value2:String = "")
+		setGlobal(g, "triggerEvent", function(name:String, ?value1:String = "", ?value2:String = "")
 		{
 			if (PlayState.instance != null) PlayState.instance.triggerEvent(name, value1, value2, FlxG.sound.music != null ? FlxG.sound.music.time : 0);
 			return true;
 		});
-		g.set("playSound", function(sound:String, ?volume:Float = 1, ?tag:String = "")
+		setGlobal(g, "playSound", function(sound:String, ?volume:Float = 1, ?tag:String = "")
 		{
 			if (sound != null && sound.length > 0) FlxG.sound.play(Paths.sound(sound), volume);
 			return true;
 		});
-		g.set("getObjectOrder", function(tag:String)
+		setGlobal(g, "getObjectOrder", function(tag:String)
 		{
 			var sprite = luaSprites.get(tag);
 			return PlayState.instance != null && sprite != null ? PlayState.instance.members.indexOf(sprite) : -1;
 		});
-		g.set("setObjectOrder", function(tag:String, order:Int)
+		setGlobal(g, "setObjectOrder", function(tag:String, order:Int)
 		{
 			var game = PlayState.instance;
 			var sprite = luaSprites.get(tag);
@@ -224,35 +230,35 @@ class WebLuaRuntime
 			game.insert(Std.int(Math.max(0, Math.min(order, game.members.length))), sprite);
 			return true;
 		});
-		g.set("characterPlayAnim", function(character:String, animation:String, ?force:Bool = false)
+		setGlobal(g, "characterPlayAnim", function(character:String, animation:String, ?force:Bool = false)
 		{
 			var char = getCharacter(character);
 			if (char != null) char.playAnim(animation, force);
 			return char != null;
 		});
-		g.set("setCharacterX", function(character:String, x:Float)
+		setGlobal(g, "setCharacterX", function(character:String, x:Float)
 		{
 			var char = getCharacter(character);
 			if (char != null) char.x = x;
 			return char != null;
 		});
-		g.set("setCharacterY", function(character:String, y:Float)
+		setGlobal(g, "setCharacterY", function(character:String, y:Float)
 		{
 			var char = getCharacter(character);
 			if (char != null) char.y = y;
 			return char != null;
 		});
-		g.set("getCharacterX", function(character:String)
+		setGlobal(g, "getCharacterX", function(character:String)
 		{
 			var char = getCharacter(character);
 			return char == null ? 0 : char.x;
 		});
-		g.set("getCharacterY", function(character:String)
+		setGlobal(g, "getCharacterY", function(character:String)
 		{
 			var char = getCharacter(character);
 			return char == null ? 0 : char.y;
 		});
-		g.set("runTimer", function(tag:String, time:Float, ?loops:Int = 1)
+		setGlobal(g, "runTimer", function(tag:String, time:Float, ?loops:Int = 1)
 		{
 			var old = luaTimers.get(tag);
 			if (old != null) old.cancel();
@@ -265,13 +271,13 @@ class WebLuaRuntime
 			}, loops);
 			return true;
 		});
-		g.set("cancelTimer", function(tag:String)
+		setGlobal(g, "cancelTimer", function(tag:String)
 		{
 			var timer = luaTimers.get(tag);
 			if (timer != null) { timer.cancel(); luaTimers.remove(tag); }
 			return timer != null;
 		});
-		g.set("cameraShake", function(camera:String, intensity:Float, duration:Float)
+		setGlobal(g, "cameraShake", function(camera:String, intensity:Float, duration:Float)
 		{
 			var game = PlayState.instance;
 			if (game == null) return false;
