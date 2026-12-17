@@ -25,6 +25,9 @@ class WebLuaRuntime
 	static var pending:Dynamic = null;
 	static var loadError:String = null;
 	static var loadedScripts:Map<String, Bool> = [];
+	static var queuedScripts:Map<String, Bool> = [];
+	static var pendingScripts:Array<{path:String, source:String}> = [];
+	static var scriptEnvironments:Map<String, Dynamic> = [];
 	static var scriptCallbacks:Map<String, Map<String, Dynamic>> = [];
 	static var scriptOrder:Array<String> = [];
 	static var callbackNames:Array<String> = ["onCreate", "onCreatePost", "onUpdate", "onUpdatePost", "onBeatHit", "onStepHit", "onSectionHit", "onCountdownStarted", "onCountdownTick", "onSongStart", "onSongEnd", "onPause", "onResume", "onGameOver", "onDestroy", "onEvent", "onSpawnNote", "onTimerCompleted", "onTweenCompleted", "goodNoteHit", "opponentNoteHit", "noteMiss"];
@@ -51,6 +54,7 @@ class WebLuaRuntime
 			pending.then(function(_:Dynamic) onReady(instance != null), function(error:Dynamic)
 			{
 				loadError = Std.string(error);
+				pending = null;
 				onReady(false);
 			});
 			return;
@@ -68,6 +72,7 @@ class WebLuaRuntime
 						execute: function(source:String):Dynamic return WebLuaRuntime.execute(source)
 					});
 					registerPsychCallbacks();
+					flushPendingScripts();
 					return true;
 				});
 
@@ -75,6 +80,8 @@ class WebLuaRuntime
 			{
 				loadError = Std.string(error);
 				pending = null;
+				queuedScripts = [];
+				pendingScripts = [];
 				trace('WebLuaRuntime: could not initialize Lua 5.1: $loadError');
 				onReady(false);
 			});
@@ -370,19 +377,59 @@ class WebLuaRuntime
 	}
 
 
-	/** Loads a script once into the shared Lua state and invokes its onCreate callback. */
+	/** Queue scripts until the asynchronous browser VM is ready. */
 	public static function loadScript(path:String, source:String):Bool
+	{
+		if (loadedScripts.exists(path) || queuedScripts.exists(path)) return false;
+		if (source == null) return false;
+		if (!isReady())
+		{
+			queuedScripts.set(path, true);
+			pendingScripts.push({path: path, source: source});
+			if (pending == null)
+				initialize(function(ok)
+				{
+					if (!ok) trace('WebLuaRuntime: queued scripts could not be initialized: $loadError');
+				});
+			return true;
+		}
+		return loadScriptNow(path, source);
+	}
+
+	static function flushPendingScripts():Void
+	{
+		var queue = pendingScripts;
+		pendingScripts = [];
+		for (item in queue)
+		{
+			queuedScripts.remove(item.path);
+			loadScriptNow(item.path, item.source);
+		}
+	}
+
+	/**
+	 * Each mod script receives its own Lua 5.1 environment. Unassigned globals
+	 * still resolve through _G, while variables and callbacks declared by one
+	 * script no longer overwrite those declared by another.
+	 */
+	static function loadScriptNow(path:String, source:String):Bool
 	{
 		if (!isReady() || loadedScripts.exists(path)) return false;
 		try
 		{
-			execute(source);
+			setGlobal(instance.global, "__psych_source", source);
+			execute("local __chunk, __err = loadstring(__psych_source); if not __chunk then error(__err) end; local __env = setmetatable({}, {__index = _G}); setfenv(__chunk, __env); __chunk(); __psych_last_env = __env; __psych_source = nil");
+			var env:Dynamic = instance.global.get("__psych_last_env");
+			setGlobal(instance.global, "__psych_last_env", null);
+			if (env == null) throw "Lua script environment was not created";
+
 			var callbacks:Map<String, Dynamic> = [];
 			for (name in callbackNames)
 			{
-				var callback:Dynamic = instance.global.get(name);
+				var callback:Dynamic = env.get(name);
 				if (callback != null && Reflect.isFunction(callback)) callbacks.set(name, callback);
 			}
+			scriptEnvironments.set(path, env);
 			loadedScripts.set(path, true);
 			scriptCallbacks.set(path, callbacks);
 			scriptOrder.push(path);
@@ -429,7 +476,10 @@ class WebLuaRuntime
 
 	public static function set(name:String, value:Dynamic):Void
 	{
-		if (isReady()) instance.global.set(name, value);
+		if (!isReady()) return;
+		instance.global.set(name, value);
+		for (env in scriptEnvironments)
+			env.set(name, value);
 	}
 
 	/** Releases the shared VM. The next initialize() call creates a fresh one. */
@@ -442,6 +492,9 @@ class WebLuaRuntime
 		}
 		pending = null;
 		loadedScripts = [];
+		queuedScripts = [];
+		pendingScripts = [];
+		scriptEnvironments = [];
 		scriptCallbacks = [];
 		scriptOrder = [];
 		luaSprites = [];
