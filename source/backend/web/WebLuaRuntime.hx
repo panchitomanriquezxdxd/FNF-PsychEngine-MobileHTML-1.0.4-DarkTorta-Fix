@@ -17,6 +17,7 @@ class WebLuaRuntime
 	static var instance:Dynamic = null;
 	static var pending:Dynamic = null;
 	static var loadError:String = null;
+	static var loadedScripts:Map<String, Bool> = [];
 
 	public static inline function isReady():Bool
 		return instance != null;
@@ -78,6 +79,47 @@ class WebLuaRuntime
 		return instance.doStringSync(source);
 	}
 
+
+	/** Loads a script once into the shared Lua state and invokes its onCreate callback. */
+	public static function loadScript(path:String, source:String):Bool
+	{
+		if (!isReady() || loadedScripts.exists(path)) return false;
+		try
+		{
+			execute(source);
+			loadedScripts.set(path, true);
+			call("onCreate", []);
+			return true;
+		}
+		catch (error:Dynamic)
+		{
+			trace('WebLuaRuntime: error loading $path: $error');
+			return false;
+		}
+	}
+
+	/** Dispatches a Psych-style callback to the currently loaded Lua environment. */
+	public static function call(name:String, args:Array<Dynamic> = null):Dynamic
+	{
+		if (!isReady()) return null;
+		try
+		{
+			var callback:Dynamic = instance.global.get(name);
+			if (callback == null || !Reflect.isFunction(callback)) return null;
+			return Reflect.callMethod(null, callback, args == null ? [] : args);
+		}
+		catch (error:Dynamic)
+		{
+			trace('WebLuaRuntime: callback $name failed: $error');
+			return null;
+		}
+	}
+
+	public static function set(name:String, value:Dynamic):Void
+	{
+		if (isReady()) instance.global.set(name, value);
+	}
+
 	/** Releases the shared VM. The next initialize() call creates a fresh one. */
 	public static function shutdown():Void
 	{
@@ -87,6 +129,7 @@ class WebLuaRuntime
 			instance = null;
 		}
 		pending = null;
+		loadedScripts = [];
 		loadError = null;
 	}
 }
