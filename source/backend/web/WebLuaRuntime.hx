@@ -320,8 +320,13 @@ class WebLuaRuntime
 				if (callbacks == null) continue;
 				var callback = callbacks.get(name);
 				if (callback == null) continue;
-				var value:Dynamic = Reflect.callMethod(null, callback, args == null ? [] : args);
-				if (value != null) result = value;
+				try
+				{
+					var value:Dynamic = Reflect.callMethod(null, callback, args == null ? [] : args);
+					if (value != null) result = value;
+				}
+				catch (scriptError:Dynamic)
+					trace('WebLuaRuntime: $name failed in $path: $scriptError');
 			}
 			return result;
 		}
