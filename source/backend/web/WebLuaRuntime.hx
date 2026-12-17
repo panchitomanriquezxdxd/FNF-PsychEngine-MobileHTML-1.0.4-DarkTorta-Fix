@@ -23,6 +23,9 @@ class WebLuaRuntime
 	static var pending:Dynamic = null;
 	static var loadError:String = null;
 	static var loadedScripts:Map<String, Bool> = [];
+	static var scriptCallbacks:Map<String, Map<String, Dynamic>> = [];
+	static var scriptOrder:Array<String> = [];
+	static var callbackNames:Array<String> = ["onCreate", "onCreatePost", "onUpdate", "onUpdatePost", "onBeatHit", "onStepHit", "onSectionHit", "onCountdownStarted", "onCountdownTick", "onSongStart", "onSongEnd", "onPause", "onResume", "onGameOver", "onDestroy", "onEvent", "onSpawnNote", "goodNoteHit", "opponentNoteHit", "noteMiss"];
 	static var luaSprites:Map<String, FlxSprite> = [];
 
 	public static inline function isReady():Bool
@@ -211,8 +214,17 @@ class WebLuaRuntime
 		try
 		{
 			execute(source);
+			var callbacks:Map<String, Dynamic> = [];
+			for (name in callbackNames)
+			{
+				var callback:Dynamic = instance.global.get(name);
+				if (callback != null && Reflect.isFunction(callback)) callbacks.set(name, callback);
+			}
 			loadedScripts.set(path, true);
-			call("onCreate", []);
+			scriptCallbacks.set(path, callbacks);
+			scriptOrder.push(path);
+			var onCreate = callbacks.get("onCreate");
+			if (onCreate != null) Reflect.callMethod(null, onCreate, []);
 			return true;
 		}
 		catch (error:Dynamic)
@@ -228,9 +240,17 @@ class WebLuaRuntime
 		if (!isReady()) return null;
 		try
 		{
-			var callback:Dynamic = instance.global.get(name);
-			if (callback == null || !Reflect.isFunction(callback)) return null;
-			return Reflect.callMethod(null, callback, args == null ? [] : args);
+			var result:Dynamic = null;
+			for (path in scriptOrder)
+			{
+				var callbacks = scriptCallbacks.get(path);
+				if (callbacks == null) continue;
+				var callback = callbacks.get(name);
+				if (callback == null) continue;
+				var value:Dynamic = Reflect.callMethod(null, callback, args == null ? [] : args);
+				if (value != null) result = value;
+			}
+			return result;
 		}
 		catch (error:Dynamic)
 		{
@@ -254,6 +274,8 @@ class WebLuaRuntime
 		}
 		pending = null;
 		loadedScripts = [];
+		scriptCallbacks = [];
+		scriptOrder = [];
 		luaSprites = [];
 		loadError = null;
 	}
