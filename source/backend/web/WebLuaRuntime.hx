@@ -64,6 +64,9 @@ class WebLuaRuntime
 				.then(function(lua:Dynamic)
 				{
 					instance = lua;
+					Reflect.setField(js.Browser.window, "__psychLuaRuntime", {
+						execute: function(source:String):Dynamic return WebLuaRuntime.execute(source)
+					});
 					registerPsychCallbacks();
 					return true;
 				});
@@ -347,6 +350,16 @@ class WebLuaRuntime
 		}
 		else Reflect.setProperty(target, last, value);
 		return value;
+	}
+
+	/**
+	 * Wraps Lua source in valid JavaScript that delegates execution to the browser Lua VM.
+	 * This preserves Lua 5.1 semantics; it is a JavaScript bridge, not a source-to-source transpiler.
+	 */
+	public static function translateToJavaScript(luaSource:String):String
+	{
+		if (luaSource == null) throw "Lua source cannot be null";
+		return "window.__psychLuaRuntime.execute(" + haxe.Json.stringify(luaSource) + ");";
 	}
 
 	/** Executes Lua source synchronously after initialize() has completed. */
