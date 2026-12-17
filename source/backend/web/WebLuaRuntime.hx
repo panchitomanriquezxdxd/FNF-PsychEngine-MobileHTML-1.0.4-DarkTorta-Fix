@@ -3,6 +3,8 @@ package backend.web;
 #if html5
 import flixel.FlxSprite;
 import flixel.FlxG;
+import flixel.util.FlxTimer;
+import objects.Character;
 import states.PlayState;
 import backend.Paths;
 
@@ -25,8 +27,9 @@ class WebLuaRuntime
 	static var loadedScripts:Map<String, Bool> = [];
 	static var scriptCallbacks:Map<String, Map<String, Dynamic>> = [];
 	static var scriptOrder:Array<String> = [];
-	static var callbackNames:Array<String> = ["onCreate", "onCreatePost", "onUpdate", "onUpdatePost", "onBeatHit", "onStepHit", "onSectionHit", "onCountdownStarted", "onCountdownTick", "onSongStart", "onSongEnd", "onPause", "onResume", "onGameOver", "onDestroy", "onEvent", "onSpawnNote", "goodNoteHit", "opponentNoteHit", "noteMiss"];
+	static var callbackNames:Array<String> = ["onCreate", "onCreatePost", "onUpdate", "onUpdatePost", "onBeatHit", "onStepHit", "onSectionHit", "onCountdownStarted", "onCountdownTick", "onSongStart", "onSongEnd", "onPause", "onResume", "onGameOver", "onDestroy", "onEvent", "onSpawnNote", "onTimerCompleted", "onTweenCompleted", "goodNoteHit", "opponentNoteHit", "noteMiss"];
 	static var luaSprites:Map<String, FlxSprite> = [];
+	static var luaTimers:Map<String, FlxTimer> = [];
 
 	public static inline function isReady():Bool
 		return instance != null;
@@ -221,6 +224,74 @@ class WebLuaRuntime
 			game.insert(Std.int(Math.max(0, Math.min(order, game.members.length))), sprite);
 			return true;
 		});
+		g.set("characterPlayAnim", function(character:String, animation:String, ?force:Bool = false)
+		{
+			var char = getCharacter(character);
+			if (char != null) char.playAnim(animation, force);
+			return char != null;
+		});
+		g.set("setCharacterX", function(character:String, x:Float)
+		{
+			var char = getCharacter(character);
+			if (char != null) char.x = x;
+			return char != null;
+		});
+		g.set("setCharacterY", function(character:String, y:Float)
+		{
+			var char = getCharacter(character);
+			if (char != null) char.y = y;
+			return char != null;
+		});
+		g.set("getCharacterX", function(character:String)
+		{
+			var char = getCharacter(character);
+			return char == null ? 0 : char.x;
+		});
+		g.set("getCharacterY", function(character:String)
+		{
+			var char = getCharacter(character);
+			return char == null ? 0 : char.y;
+		});
+		g.set("runTimer", function(tag:String, time:Float, ?loops:Int = 1)
+		{
+			var old = luaTimers.get(tag);
+			if (old != null) old.cancel();
+			var timer = new FlxTimer();
+			luaTimers.set(tag, timer);
+			timer.start(time, function(t:FlxTimer)
+			{
+				call("onTimerCompleted", [tag, loops, t.loopsLeft]);
+				if (t.finished) luaTimers.remove(tag);
+			}, loops);
+			return true;
+		});
+		g.set("cancelTimer", function(tag:String)
+		{
+			var timer = luaTimers.get(tag);
+			if (timer != null) { timer.cancel(); luaTimers.remove(tag); }
+			return timer != null;
+		});
+		g.set("cameraShake", function(camera:String, intensity:Float, duration:Float)
+		{
+			var game = PlayState.instance;
+			if (game == null) return false;
+			var target = camera.toLowerCase() == "hud" ? game.camHUD : game.camGame;
+			target.shake(intensity, duration);
+			return true;
+		});
+	}
+
+	static function getCharacter(name:String):Character
+	{
+		var game = PlayState.instance;
+		if (game == null) return null;
+		return switch (name.toLowerCase())
+		{
+			case "boyfriend" | "bf" | "0": game.boyfriend;
+			case "dad" | "opponent" | "1": game.dad;
+			case "gf" | "girlfriend" | "2": game.gf;
+			default: null;
+		}
 	}
 
 	static function getPath(root:Dynamic, path:String):Dynamic
@@ -355,6 +426,8 @@ class WebLuaRuntime
 		scriptCallbacks = [];
 		scriptOrder = [];
 		luaSprites = [];
+		for (timer in luaTimers) timer.cancel();
+		luaTimers = [];
 		loadError = null;
 	}
 }
