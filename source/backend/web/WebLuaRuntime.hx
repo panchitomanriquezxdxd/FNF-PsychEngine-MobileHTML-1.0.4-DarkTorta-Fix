@@ -25,6 +25,8 @@ class WebLuaRuntime
 	static var instance:Dynamic = null;
 	static var transpiler:Dynamic = null;
 	static var translatedScripts:Map<String, String> = [];
+	static var jsApi:Map<String, Dynamic> = [];
+	static var jsScriptSetters:Map<String, Dynamic> = [];
 	static var pending:Dynamic = null;
 	static var loadError:String = null;
 	static var loadedScripts:Map<String, Bool> = [];
@@ -123,6 +125,7 @@ class WebLuaRuntime
 	{
 		var setter = Reflect.field(global, "set");
 		Reflect.callMethod(global, setter, [name, value]);
+		jsApi.set(name, value);
 	}
 
 	/** Wasmoon LuaTable uses $get/$set to access Lua keys safely. */
@@ -452,9 +455,6 @@ class WebLuaRuntime
 	static function loadScriptNow(path:String, source:String):Bool
 	{
 		if (!isReady() || loadedScripts.exists(path)) return false;
-		// Always run the real source-to-source conversion first. Until a sandboxed
-		// JavaScript host can expose Psych's synchronous API safely, execution falls
-		// back to the existing Lua 5.1 VM for gameplay compatibility.
 		if (transpiler != null)
 		{
 			try
@@ -462,13 +462,57 @@ class WebLuaRuntime
 				var translated:Dynamic = transpiler.transpile(source, {format: "none"});
 				translatedScripts.set(path, translated.code);
 				var warnings:Array<Dynamic> = cast translated.warnings;
+				var globals:Array<String> = cast translated.freeGlobals;
+				var dynamicGlobals = ["curBeat", "curStep", "curDecBeat", "curDecStep", "mustHitSection", "crochet", "stepCrochet", "songLength", "songName", "difficulty", "bpm", "rating", "ratingName", "ratingFC", "health", "score", "misses", "hits", "combo", "cameraX", "cameraY", "screenWidth", "screenHeight", "downscroll", "middlescroll", "botPlay", "inGameOver", "playbackRate", "songSpeed", "startedCountdown", "endingSong", "isStoryMode", "boyfriendName", "dadName", "gfName"];
+				var supported = warnings.length == 0;
+				for (global in globals)
+					if (!jsApi.exists(global) && dynamicGlobals.indexOf(global) < 0) supported = false;
+				if (supported)
+				{
+					var callbacks = executeTranslated(path, translated);
+					loadedScripts.set(path, true);
+					scriptCallbacks.set(path, callbacks);
+					scriptOrder.push(path);
+					var onCreate = callbacks.get("onCreate");
+					if (onCreate != null) Reflect.callMethod(null, onCreate, []);
+					return true;
+				}
 				if (warnings.length > 0)
-					trace('WebLuaRuntime: $path translated with ${warnings.length} compatibility warning(s); executing through Lua 5.1 fallback.');
+					trace('WebLuaRuntime: $path has ${warnings.length} unsupported Lua construct(s); using Lua 5.1 fallback.');
+				else
+					trace('WebLuaRuntime: $path references unsupported globals; using Lua 5.1 fallback.');
 			}
 			catch (translationError:Dynamic)
-				trace('WebLuaRuntime: translation failed for $path: $translationError');
+				trace('WebLuaRuntime: JavaScript execution failed for $path; using Lua 5.1 fallback: $translationError');
 		}
 		return loadLuaScriptNow(path, source);
+	}
+
+	/** Executes transpiled JavaScript in an isolated function scope and exports Psych callbacks. */
+	static function executeTranslated(path:String, translated:Dynamic):Map<String, Dynamic>
+	{
+		var globals:Array<String> = cast translated.freeGlobals;
+		var exports:Array<String> = cast translated.exports;
+		var callbackFields:Array<String> = [];
+		for (name in callbackNames)
+			if (exports.indexOf(name) >= 0) callbackFields.push(name + ":" + name);
+		var setterBody = "";
+		for (name in globals)
+			setterBody += "if(name === " + haxe.Json.stringify(name) + ") " + name + " = value;";
+		var body = translated.code + "\\nreturn {callbacks:{" + callbackFields.join(",") + "},set:function(name,value){" + setterBody + "}};";
+		var constructorArgs:Array<Dynamic> = globals.copy();
+		constructorArgs.push(body);
+		var factory:Dynamic = js.Syntax.code("Function.apply(null, {0})", constructorArgs);
+		var values:Array<Dynamic> = [for (name in globals) jsApi.get(name)];
+		var environment:Dynamic = js.Syntax.code("{0}.apply(null, {1})", factory, values);
+		var callbacks:Map<String, Dynamic> = [];
+		for (name in callbackNames)
+		{
+			var callback = Reflect.field(environment.callbacks, name);
+			if (callback != null && Reflect.isFunction(callback)) callbacks.set(name, callback);
+		}
+		jsScriptSetters.set(path, environment.set);
+		return callbacks;
 	}
 
 	static function loadLuaScriptNow(path:String, source:String):Bool
@@ -536,6 +580,9 @@ class WebLuaRuntime
 	{
 		if (!isReady()) return;
 		instance.global.set(name, value);
+		jsApi.set(name, value);
+		for (setter in jsScriptSetters)
+			Reflect.callMethod(null, setter, [name, value]);
 		for (env in scriptEnvironments)
 			setTableValue(env, name, value);
 	}
@@ -555,6 +602,8 @@ class WebLuaRuntime
 		scriptEnvironments = [];
 		scriptCallbacks = [];
 		translatedScripts = [];
+		jsApi = [];
+		jsScriptSetters = [];
 		transpiler = null;
 		scriptOrder = [];
 		luaSprites = [];
