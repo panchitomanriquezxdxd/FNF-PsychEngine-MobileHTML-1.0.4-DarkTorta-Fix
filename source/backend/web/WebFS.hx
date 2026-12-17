@@ -208,7 +208,7 @@ class WebFS
 	public static function getBitmap(path:String):BitmapData
 	{
 		var image = bitmaps.get(resolve(norm(path)));
-		return image == null ? null : BitmapData.fromImage(image);
+		return image == null ? null : BitmapData.fromImage(image.clone());
 	}
 
 	public static function getSound(path:String):Sound
