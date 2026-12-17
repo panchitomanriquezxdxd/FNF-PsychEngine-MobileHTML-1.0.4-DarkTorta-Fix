@@ -269,6 +269,44 @@ class WebFS
 		pump();
 	}
 
+	/** Re-encodes imported JPEGs at 90% quality in the browser, keeping their original dimensions. */
+	static function optimizeJpeg(bytes:Bytes, done:Bytes->Void):Void
+	{
+		try
+		{
+			var blob:Dynamic = js.Syntax.code("new Blob([{0}], {type: 'image/jpeg'})", bytes.getData());
+			var url:String = js.Syntax.code("URL.createObjectURL({0})", blob);
+			var img:Dynamic = js.Syntax.code("new Image()");
+			img.onload = function()
+			{
+				try
+				{
+					var canvas:Dynamic = js.Syntax.code("document.createElement('canvas')");
+					canvas.width = img.naturalWidth;
+					canvas.height = img.naturalHeight;
+					canvas.getContext('2d').drawImage(img, 0, 0);
+					canvas.toBlob(function(output:Dynamic)
+					{
+						js.Syntax.code("URL.revokeObjectURL({0})", url);
+						if (output == null || output.size >= bytes.length) return done(bytes);
+						var reader = new js.html.FileReader();
+						reader.onload = function() done(Bytes.ofData(reader.result));
+						reader.onerror = function(_) done(bytes);
+						reader.readAsArrayBuffer(output);
+					}, 'image/jpeg', 0.90);
+				}
+				catch (e:Dynamic)
+				{
+					js.Syntax.code("URL.revokeObjectURL({0})", url);
+					done(bytes);
+				}
+			};
+			img.onerror = function(_) { js.Syntax.code("URL.revokeObjectURL({0})", url); done(bytes); };
+			img.src = url;
+		}
+		catch (e:Dynamic) done(bytes);
+	}
+
 	static function decodeOne(path:String, done:Bool->Void):Void
 	{
 		var bytes = files.get(path);
@@ -277,9 +315,15 @@ class WebFS
 		{
 			if (isImage(path))
 			{
-				lime.graphics.Image.loadFromBytes(bytes)
-					.onComplete(img -> { bitmaps.set(path, img); done(true); })
+				function loadImage(data:Bytes):Void
+				{
+					lime.graphics.Image.loadFromBytes(data)
+						.onComplete(img -> { bitmaps.set(path, img); done(true); })
 					.onError(_ -> done(false));
+				}
+				if (path.toLowerCase().endsWith('.jpg') || path.toLowerCase().endsWith('.jpeg'))
+					optimizeJpeg(bytes, function(optimized) { files.set(path, optimized); loadImage(optimized); });
+				else loadImage(bytes);
 			}
 			else
 			{
