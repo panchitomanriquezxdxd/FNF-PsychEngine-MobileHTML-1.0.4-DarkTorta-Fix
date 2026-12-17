@@ -167,11 +167,18 @@ class Paths
 
 			var modded:String = modFolders(customFile);
 			if(FileSystem.exists(modded)) return modded;
+			#if html5
+			if (backend.web.WebFS.exists(modded)) return modded;
+			#end
 		}
 		#end
 		if(parentfolder == "mobile")
 			return getSharedPath('mobile/$file');
 
+		#if (MODS_ALLOWED && html5)
+		var mountedPath = backend.web.WebFS.findFile(parentfolder != null ? '$parentfolder/$file' : file);
+		if (mountedPath != null) return mountedPath;
+		#end
 		if (parentfolder != null)
 			return getFolderPath(file, parentfolder);
 
