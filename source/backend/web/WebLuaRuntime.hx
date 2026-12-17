@@ -499,7 +499,7 @@ class WebLuaRuntime
 		var setterBody = "";
 		for (name in globals)
 			setterBody += "if(name === " + haxe.Json.stringify(name) + ") " + name + " = value;";
-		var body = translated.code + "\\nreturn {callbacks:{" + callbackFields.join(",") + "},set:function(name,value){" + setterBody + "}};";
+		var body = translated.code + "\nreturn {callbacks:{" + callbackFields.join(",") + "},set:function(name,value){" + setterBody + "}};";
 		var constructorArgs:Array<Dynamic> = globals.copy();
 		constructorArgs.push(body);
 		var factory:Dynamic = js.Syntax.code("Function.apply(null, {0})", constructorArgs);
