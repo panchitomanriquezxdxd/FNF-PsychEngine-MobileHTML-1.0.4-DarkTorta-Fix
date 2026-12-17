@@ -30,7 +30,7 @@ class WebLuaRuntime
 	static var scriptEnvironments:Map<String, Dynamic> = [];
 	static var scriptCallbacks:Map<String, Map<String, Dynamic>> = [];
 	static var scriptOrder:Array<String> = [];
-	static var callbackNames:Array<String> = ["onCreate", "onCreatePost", "onUpdate", "onUpdatePost", "onBeatHit", "onStepHit", "onSectionHit", "onCountdownStarted", "onCountdownTick", "onSongStart", "onSongEnd", "onPause", "onResume", "onGameOver", "onDestroy", "onEvent", "onSpawnNote", "onTimerCompleted", "onTweenCompleted", "goodNoteHit", "opponentNoteHit", "noteMiss"];
+	static var callbackNames:Array<String> = ["onCreate", "onCreatePost", "onUpdate", "onUpdatePost", "onBeatHit", "onStepHit", "onSectionHit", "onCountdownStarted", "onCountdownTick", "onSongStart", "onSongEnd", "onPause", "onResume", "onGameOver", "onDestroy", "onEvent", "onSpawnNote", "onTimerCompleted", "onTweenCompleted", "goodNoteHitPre", "goodNoteHit", "opponentNoteHitPre", "opponentNoteHit", "noteMiss"];
 	static var luaSprites:Map<String, FlxSprite> = [];
 	static var luaTimers:Map<String, FlxTimer> = [];
 
@@ -99,6 +99,20 @@ class WebLuaRuntime
 	{
 		var setter = Reflect.field(global, "set");
 		Reflect.callMethod(global, setter, [name, value]);
+	}
+
+	/** Wasmoon LuaTable uses $get/$set to access Lua keys safely. */
+	static function getTableValue(table:Dynamic, name:String):Dynamic
+	{
+		var getter = Reflect.field(table, "$get");
+		return getter == null ? Reflect.field(table, name) : Reflect.callMethod(table, getter, [name]);
+	}
+
+	static function setTableValue(table:Dynamic, name:String, value:Dynamic):Void
+	{
+		var setter = Reflect.field(table, "$set");
+		if (setter != null) Reflect.callMethod(table, setter, [name, value]);
+		else Reflect.setField(table, name, value);
 	}
 
 	/** Registers the browser-safe core of the Psych Lua API. */
@@ -426,7 +440,7 @@ class WebLuaRuntime
 			var callbacks:Map<String, Dynamic> = [];
 			for (name in callbackNames)
 			{
-				var callback:Dynamic = env.get(name);
+				var callback:Dynamic = getTableValue(env, name);
 				if (callback != null && Reflect.isFunction(callback)) callbacks.set(name, callback);
 			}
 			scriptEnvironments.set(path, env);
@@ -479,7 +493,7 @@ class WebLuaRuntime
 		if (!isReady()) return;
 		instance.global.set(name, value);
 		for (env in scriptEnvironments)
-			env.set(name, value);
+			setTableValue(env, name, value);
 	}
 
 	/** Releases the shared VM. The next initialize() call creates a fresh one. */
