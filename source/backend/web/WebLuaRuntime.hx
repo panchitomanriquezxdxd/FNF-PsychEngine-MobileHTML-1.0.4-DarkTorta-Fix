@@ -159,8 +159,18 @@ class WebLuaRuntime
 			if (sprite != null) sprite.animation.play(name, force);
 			return sprite != null;
 		});
-		g.set("getProperty", function(path:String) return getPath(PlayState.instance, path));
-		g.set("setProperty", function(path:String, value:Dynamic) return setPath(PlayState.instance, path, value));
+		g.set("getProperty", function(path:String)
+		{
+			var parts = path.split(".");
+			var sprite = parts.length > 0 ? luaSprites.get(parts[0]) : null;
+			return sprite != null ? getPath(sprite, parts.slice(1).join(".")) : getPath(PlayState.instance, path);
+		});
+		g.set("setProperty", function(path:String, value:Dynamic)
+		{
+			var parts = path.split(".");
+			var sprite = parts.length > 0 ? luaSprites.get(parts[0]) : null;
+			return sprite != null ? setPath(sprite, parts.slice(1).join("."), value) : setPath(PlayState.instance, path, value);
+		});
 		g.set("getPropertyFromClass", function(className:String, field:String)
 		{
 			var cls = Type.resolveClass(className);
