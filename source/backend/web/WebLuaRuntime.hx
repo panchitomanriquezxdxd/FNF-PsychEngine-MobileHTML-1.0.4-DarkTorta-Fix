@@ -2,7 +2,7 @@ package backend.web;
 
 #if html5
 import flixel.FlxSprite;
-import flixel.FlxCamera;
+import flixel.FlxG;
 import states.PlayState;
 import backend.Paths;
 
@@ -171,16 +171,64 @@ class WebLuaRuntime
 			var cls = Type.resolveClass(className);
 			return cls == null ? null : setPath(cls, field, value);
 		});
+		g.set("getPropertyFromGroup", function(group:String, index:Int, field:String)
+		{
+			var collection:Dynamic = getPath(PlayState.instance, group);
+			if (collection == null) return null;
+			if (Reflect.hasField(collection, "members")) collection = Reflect.field(collection, "members");
+			if (!Std.isOfType(collection, Array) || index < 0 || index >= collection.length) return null;
+			return getPath(collection[index], field);
+		});
+		g.set("setPropertyFromGroup", function(group:String, index:Int, field:String, value:Dynamic)
+		{
+			var collection:Dynamic = getPath(PlayState.instance, group);
+			if (collection == null) return null;
+			if (Reflect.hasField(collection, "members")) collection = Reflect.field(collection, "members");
+			if (!Std.isOfType(collection, Array) || index < 0 || index >= collection.length) return null;
+			return setPath(collection[index], field, value);
+		});
+		g.set("triggerEvent", function(name:String, ?value1:String = "", ?value2:String = "")
+		{
+			if (PlayState.instance != null) PlayState.instance.triggerEvent(name, value1, value2, FlxG.sound.music != null ? FlxG.sound.music.time : 0);
+			return true;
+		});
+		g.set("playSound", function(sound:String, ?volume:Float = 1, ?tag:String = "")
+		{
+			if (sound != null && sound.length > 0) FlxG.sound.play(Paths.sound(sound), volume);
+			return true;
+		});
+		g.set("getObjectOrder", function(tag:String)
+		{
+			var sprite = luaSprites.get(tag);
+			return PlayState.instance != null && sprite != null ? PlayState.instance.members.indexOf(sprite) : -1;
+		});
+		g.set("setObjectOrder", function(tag:String, order:Int)
+		{
+			var game = PlayState.instance;
+			var sprite = luaSprites.get(tag);
+			if (game == null || sprite == null) return false;
+			game.remove(sprite, false);
+			game.insert(Std.int(Math.max(0, Math.min(order, game.members.length))), sprite);
+			return true;
+		});
 	}
 
 	static function getPath(root:Dynamic, path:String):Dynamic
 	{
 		if (root == null || path == null) return null;
 		var value:Dynamic = root;
-		for (part in path.split("."))
+		var parts = path.replace("[", ".").replace("]", "").split(".");
+		for (part in parts)
 		{
 			if (value == null) return null;
-			value = Reflect.getProperty(value, part);
+			var index = Std.parseInt(part);
+			if (Std.isOfType(value, Array) && index != null)
+			{
+				var array:Array<Dynamic> = cast value;
+				if (index < 0 || index >= array.length) return null;
+				value = array[index];
+			}
+			else value = Reflect.getProperty(value, part);
 		}
 		return value;
 	}
@@ -188,14 +236,29 @@ class WebLuaRuntime
 	static function setPath(root:Dynamic, path:String, value:Dynamic):Dynamic
 	{
 		if (root == null || path == null) return null;
-		var parts = path.split(".");
+		var parts = path.replace("[", ".").replace("]", "").split(".");
 		var target:Dynamic = root;
 		for (i in 0...(parts.length - 1))
 		{
-			target = Reflect.getProperty(target, parts[i]);
+			var index = Std.parseInt(parts[i]);
+			if (Std.isOfType(target, Array) && index != null)
+			{
+				var array:Array<Dynamic> = cast target;
+				if (index < 0 || index >= array.length) return null;
+				target = array[index];
+			}
+			else target = Reflect.getProperty(target, parts[i]);
 			if (target == null) return null;
 		}
-		Reflect.setProperty(target, parts[parts.length - 1], value);
+		var last = parts[parts.length - 1];
+		var lastIndex = Std.parseInt(last);
+		if (Std.isOfType(target, Array) && lastIndex != null)
+		{
+			var array:Array<Dynamic> = cast target;
+			if (lastIndex < 0 || lastIndex >= array.length) return null;
+			array[lastIndex] = value;
+		}
+		else Reflect.setProperty(target, last, value);
 		return value;
 	}
 
