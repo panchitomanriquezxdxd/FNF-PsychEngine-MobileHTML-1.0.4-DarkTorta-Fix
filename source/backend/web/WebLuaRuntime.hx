@@ -24,8 +24,7 @@ class WebLuaRuntime
 
 	static var instance:Dynamic = null;
 	static var transpiler:Dynamic = null;
-	static var jsApi:Map<String, Dynamic> = [];
-	static var jsScriptSetters:Map<String, Dynamic> = [];
+	static var translatedScripts:Map<String, String> = [];
 	static var pending:Dynamic = null;
 	static var loadError:String = null;
 	static var loadedScripts:Map<String, Bool> = [];
@@ -67,13 +66,28 @@ class WebLuaRuntime
 		try
 		{
 			// The package ESM resolves liblua5.1.wasm relative to its own module URL.
-			var transpilerSource = Assets.getText("assets/web/lua2js.js");
-			pending = js.Syntax.code("import(URL.createObjectURL(new Blob([{0}], {type: 'text/javascript'})))", transpilerSource)
-				.then(function(module:Dynamic)
-				{
-					transpiler = module;
-					return js.Syntax.code("import({0})", MODULE_URL);
-				})
+			var transpilerLoad:Dynamic;
+			try
+			{
+				var transpilerSource = Assets.getText("assets/web/lua2js.js");
+				transpilerLoad = js.Syntax.code("import(URL.createObjectURL(new Blob([{0}], {type: 'text/javascript'})))", transpilerSource)
+					.then(function(module:Dynamic)
+					{
+						transpiler = module;
+						return true;
+					}, function(error:Dynamic)
+					{
+						trace('WebLuaRuntime: transpiler unavailable: $error');
+						return false;
+					});
+			}
+			catch (transpilerError:Dynamic)
+			{
+				trace('WebLuaRuntime: could not read transpiler asset: $transpilerError');
+				transpilerLoad = js.Syntax.code("Promise.resolve(false)");
+			}
+			pending = transpilerLoad
+				.then(function(_:Dynamic) return js.Syntax.code("import({0})", MODULE_URL))
 				.then(function(module:Dynamic) return module.Lua.create())
 				.then(function(lua:Dynamic)
 				{
@@ -109,7 +123,6 @@ class WebLuaRuntime
 	{
 		var setter = Reflect.field(global, "set");
 		Reflect.callMethod(global, setter, [name, value]);
-		jsApi.set(name, value);
 	}
 
 	/** Wasmoon LuaTable uses $get/$set to access Lua keys safely. */
@@ -439,60 +452,23 @@ class WebLuaRuntime
 	static function loadScriptNow(path:String, source:String):Bool
 	{
 		if (!isReady() || loadedScripts.exists(path)) return false;
+		// Always run the real source-to-source conversion first. Until a sandboxed
+		// JavaScript host can expose Psych's synchronous API safely, execution falls
+		// back to the existing Lua 5.1 VM for gameplay compatibility.
 		if (transpiler != null)
 		{
 			try
 			{
 				var translated:Dynamic = transpiler.transpile(source, {format: "none"});
+				translatedScripts.set(path, translated.code);
 				var warnings:Array<Dynamic> = cast translated.warnings;
-				var globals:Array<String> = cast translated.freeGlobals;
-				var knownDynamic = ["curBeat", "curStep", "curDecBeat", "curDecStep", "mustHitSection", "crochet", "stepCrochet", "songLength", "songName", "difficulty", "bpm", "rating", "ratingName", "ratingFC", "health", "score", "misses", "hits", "combo", "cameraX", "cameraY", "screenWidth", "screenHeight", "downscroll", "middlescroll", "botPlay", "inGameOver", "playbackRate", "songSpeed", "startedCountdown", "endingSong", "isStoryMode", "boyfriendName", "dadName", "gfName"];
-				var supported = warnings.length == 0;
-				for (global in globals)
-					if (!jsApi.exists(global) && knownDynamic.indexOf(global) < 0) supported = false;
-				if (supported)
-				{
-					var callbacks = executeTranslated(path, translated);
-					scriptEnvironments.set(path, null);
-					loadedScripts.set(path, true);
-					scriptCallbacks.set(path, callbacks);
-					scriptOrder.push(path);
-					var onCreate = callbacks.get("onCreate");
-					if (onCreate != null) Reflect.callMethod(null, onCreate, []);
-					return true;
-				}
-				if (warnings.length > 0) trace('WebLuaRuntime: $path uses Lua features not safely translated; using Lua VM fallback.');
+				if (warnings.length > 0)
+					trace('WebLuaRuntime: $path translated with ${warnings.length} compatibility warning(s); executing through Lua 5.1 fallback.');
 			}
 			catch (translationError:Dynamic)
-				trace('WebLuaRuntime: translation failed for $path; using Lua VM fallback: $translationError');
+				trace('WebLuaRuntime: translation failed for $path: $translationError');
 		}
 		return loadLuaScriptNow(path, source);
-	}
-
-	static function executeTranslated(path:String, translated:Dynamic):Map<String, Dynamic>
-	{
-		var globals:Array<String> = cast translated.freeGlobals;
-		var exports:Array<String> = cast translated.exports;
-		var callbackFields:Array<String> = [];
-		for (name in callbackNames)
-			if (exports.indexOf(name) >= 0) callbackFields.push(name + ":" + name);
-		var setterBody = "";
-		for (name in globals)
-			setterBody += "if(name === " + haxe.Json.stringify(name) + ") " + name + " = value;";
-		var body:String = translated.code + "\\nreturn {callbacks:{" + callbackFields.join(",") + "},set:function(name,value){" + setterBody + "}};";
-		var constructorArgs:Array<Dynamic> = [for (name in globals) name];
-		constructorArgs.push(body);
-		var factory:Dynamic = js.Syntax.code("Function.apply(null, {0})", constructorArgs);
-		var values:Array<Dynamic> = [for (name in globals) jsApi.get(name)];
-		var environment:Dynamic = js.Syntax.code("{0}.apply(null, {1})", factory, values);
-		var callbacks:Map<String, Dynamic> = [];
-		for (name in callbackNames)
-		{
-			var callback = Reflect.field(environment.callbacks, name);
-			if (callback != null && Reflect.isFunction(callback)) callbacks.set(name, callback);
-		}
-		jsScriptSetters.set(path, environment.set);
-		return callbacks;
 	}
 
 	static function loadLuaScriptNow(path:String, source:String):Bool
@@ -526,7 +502,6 @@ class WebLuaRuntime
 			return false;
 		}
 	}
-
 	/** Dispatches a Psych-style callback to the currently loaded Lua environment. */
 	public static function call(name:String, args:Array<Dynamic> = null):Dynamic
 	{
@@ -560,10 +535,7 @@ class WebLuaRuntime
 	public static function set(name:String, value:Dynamic):Void
 	{
 		if (!isReady()) return;
- 		instance.global.set(name, value);
-		jsApi.set(name, value);
-		for (setter in jsScriptSetters)
-			Reflect.callMethod(null, setter, [name, value]);
+		instance.global.set(name, value);
 		for (env in scriptEnvironments)
 			setTableValue(env, name, value);
 	}
@@ -582,8 +554,7 @@ class WebLuaRuntime
 		pendingScripts = [];
 		scriptEnvironments = [];
 		scriptCallbacks = [];
-		jsScriptSetters = [];
-		jsApi = [];
+		translatedScripts = [];
 		transpiler = null;
 		scriptOrder = [];
 		luaSprites = [];
