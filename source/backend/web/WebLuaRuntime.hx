@@ -89,7 +89,7 @@ class WebLuaRuntime
 	static function registerPsychCallbacks():Void
 	{
 		if (instance == null) return;
-		var g = instance.global;
+		var g:Dynamic = instance.global;
 		g.set("debugPrint", function(message:Dynamic, ?color:Dynamic) trace(Std.string(message)));
 		g.set("makeLuaSprite", function(tag:String, image:String, ?x:Float = 0, ?y:Float = 0)
 		{
