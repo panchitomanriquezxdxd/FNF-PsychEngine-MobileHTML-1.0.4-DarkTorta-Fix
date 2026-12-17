@@ -415,7 +415,7 @@ class PlayState extends MusicBeatState
 		}
 		if(isPixelStage) introSoundsSuffix = '-pixel';
 
-		#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
+		#if (LUA_ALLOWED || HSCRIPT_ALLOWED || html5)
 		luaDebugGroup = new FlxTypedGroup<psychlua.DebugLuaText>();
 		luaDebugGroup.cameras = [camOther];
 		add(luaDebugGroup);
@@ -452,8 +452,14 @@ class PlayState extends MusicBeatState
 			add(boyfriendGroup);
 		}
 		
-		#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
+		#if (LUA_ALLOWED || HSCRIPT_ALLOWED || html5)
 		// "SCRIPTS FOLDER" SCRIPTS
+		#if html5
+		for (mod in WebFS.getMountedMods())
+			for (path in WebFS.getLuaScripts(mod))
+				if (path.toLowerCase().contains('/scripts/') && path.toLowerCase().endsWith('.lua'))
+					WebLuaRuntime.loadScript(path, WebFS.getContent(path));
+		#else
 		for (folder in Mods.directoriesWithFile(Paths.getSharedPath(), 'scripts/'))
 		{
 			// Keep script initialization order consistent on every target.
@@ -476,6 +482,7 @@ class PlayState extends MusicBeatState
 			}
 		}
 		#end
+		#end
 			
 		var camPos:FlxPoint = FlxPoint.get(girlfriendCameraOffset[0], girlfriendCameraOffset[1]);
 		if(gf != null)
@@ -490,7 +497,7 @@ class PlayState extends MusicBeatState
 				gf.visible = false;
 		}
 		
-		#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
+		#if (LUA_ALLOWED || HSCRIPT_ALLOWED || html5)
 		// STAGE SCRIPTS
 		#if (LUA_ALLOWED || html5) startLuasNamed('stages/' + curStage + '.lua'); #end
 		#if HSCRIPT_ALLOWED startHScriptsNamed('stages/' + curStage + '.hx'); #end
@@ -618,6 +625,12 @@ class PlayState extends MusicBeatState
 
 		// SONG SPECIFIC SCRIPTS
 		#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
+		#if html5
+		for (mod in WebFS.getMountedMods())
+			for (path in WebFS.getLuaScripts(mod))
+				if (path.toLowerCase().contains('/data/' + Paths.formatToSongPath(songName) + '/') && path.toLowerCase().endsWith('.lua'))
+					WebLuaRuntime.loadScript(path, WebFS.getContent(path));
+		#else
 		for (folder in Mods.directoriesWithFile(Paths.getSharedPath(), 'data/$songName/'))
 			#if linux
 			for (file in CoolUtil.sortAlphabetically(Paths.readDirectory(folder)))
@@ -635,6 +648,7 @@ class PlayState extends MusicBeatState
 					initHScript(folder + file);
 				#end
 			}
+		#end
 		#end
 		
 		addMobileControls();
@@ -794,7 +808,13 @@ class PlayState extends MusicBeatState
 	function startCharacterScripts(name:String)
 	{
 		// Lua
-		#if LUA_ALLOWED
+		#if html5
+		var suffix = '/characters/' + name.toLowerCase() + '.lua';
+		for (mod in WebFS.getMountedMods())
+			for (path in WebFS.getLuaScripts(mod))
+				if (path.toLowerCase().endsWith(suffix))
+					WebLuaRuntime.loadScript(path, WebFS.getContent(path));
+		#elseif LUA_ALLOWED
 		var doPush:Bool = false;
 		var luaFile:String = 'characters/$name.lua';
 		#if MODS_ALLOWED
