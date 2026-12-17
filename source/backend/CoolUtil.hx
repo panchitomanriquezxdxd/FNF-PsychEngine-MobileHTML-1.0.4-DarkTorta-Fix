@@ -68,11 +68,17 @@ class CoolUtil
 
 	inline public static function listFromString(string:String):Array<String>
 	{
-		var daList:Array<String> = [];
-		daList = string.trim().split('\n');
+		// Some optional mod/config files may be missing on HTML5. Treat null
+		// input as an empty list instead of calling trim() on null.
+		if(string == null) return [];
+
+		var daList:Array<String> = string.trim().split('\n');
 
 		for (i in 0...daList.length)
-			daList[i] = daList[i].trim();
+		{
+			if(daList[i] == null) daList[i] = '';
+			else daList[i] = daList[i].trim();
+		}
 
 		return daList;
 	}
