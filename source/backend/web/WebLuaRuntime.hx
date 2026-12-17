@@ -79,6 +79,123 @@ class WebLuaRuntime
 		}
 	}
 
+	/** Registers the browser-safe core of the Psych Lua API. */
+	static function registerPsychCallbacks():Void
+	{
+		if (instance == null) return;
+		var g = instance.global;
+		g.set("debugPrint", function(message:Dynamic, ?color:Dynamic) trace(Std.string(message)));
+		g.set("makeLuaSprite", function(tag:String, image:String, ?x:Float = 0, ?y:Float = 0)
+		{
+			var sprite = new FlxSprite(x, y);
+			if (image != null && image.length > 0) sprite.loadGraphic(Paths.image(image));
+			luaSprites.set(tag, sprite);
+			return true;
+		});
+		g.set("makeAnimatedLuaSprite", function(tag:String, image:String, ?x:Float = 0, ?y:Float = 0)
+		{
+			var sprite = new FlxSprite(x, y);
+			if (image != null && image.length > 0) sprite.frames = Paths.getSparrowAtlas(image);
+			luaSprites.set(tag, sprite);
+			return true;
+		});
+		g.set("addLuaSprite", function(tag:String, ?front:Bool = false)
+		{
+			var sprite = luaSprites.get(tag);
+			var game = PlayState.instance;
+			if (sprite != null && game != null && game.members.indexOf(sprite) < 0)
+			{
+				if (!front && game.gf != null && game.members.indexOf(game.gf) >= 0)
+					game.insert(game.members.indexOf(game.gf), sprite);
+				else game.add(sprite);
+			}
+			return sprite != null;
+		});
+		g.set("removeLuaSprite", function(tag:String, ?destroy:Bool = true)
+		{
+			var sprite = luaSprites.get(tag);
+			if (sprite != null)
+			{
+				if (PlayState.instance != null) PlayState.instance.remove(sprite, true);
+				if (destroy) luaSprites.remove(tag);
+			}
+			return sprite != null;
+		});
+		g.set("scaleObject", function(tag:String, x:Float, y:Float)
+		{
+			var sprite = luaSprites.get(tag);
+			if (sprite != null) { sprite.scale.set(x, y); sprite.updateHitbox(); }
+			return sprite != null;
+		});
+		g.set("setObjectCamera", function(tag:String, camera:String)
+		{
+			var sprite = luaSprites.get(tag);
+			var game = PlayState.instance;
+			if (sprite != null && game != null)
+			{
+				sprite.cameras = [switch (camera.toLowerCase()) { case "hud" | "camhud": game.camHUD; case "other" | "camother": game.camOther; default: game.camGame; }];
+				return true;
+			}
+			return false;
+		});
+		g.set("setScrollFactor", function(tag:String, x:Float, ?y:Float = Math.NaN)
+		{
+			var sprite = luaSprites.get(tag);
+			if (sprite != null) sprite.scrollFactor.set(x, Math.isNaN(y) ? x : y);
+			return sprite != null;
+		});
+		g.set("addAnimationByPrefix", function(tag:String, name:String, prefix:String, ?fps:Int = 24, ?loop:Bool = true)
+		{
+			var sprite = luaSprites.get(tag);
+			if (sprite != null) sprite.animation.addByPrefix(name, prefix, fps, loop);
+			return sprite != null;
+		});
+		g.set("objectPlayAnimation", function(tag:String, name:String, ?force:Bool = false)
+		{
+			var sprite = luaSprites.get(tag);
+			if (sprite != null) sprite.animation.play(name, force);
+			return sprite != null;
+		});
+		g.set("getProperty", function(path:String) return getPath(PlayState.instance, path));
+		g.set("setProperty", function(path:String, value:Dynamic) return setPath(PlayState.instance, path, value));
+		g.set("getPropertyFromClass", function(className:String, field:String)
+		{
+			var cls = Type.resolveClass(className);
+			return cls == null ? null : getPath(cls, field);
+		});
+		g.set("setPropertyFromClass", function(className:String, field:String, value:Dynamic)
+		{
+			var cls = Type.resolveClass(className);
+			return cls == null ? null : setPath(cls, field, value);
+		});
+	}
+
+	static function getPath(root:Dynamic, path:String):Dynamic
+	{
+		if (root == null || path == null) return null;
+		var value:Dynamic = root;
+		for (part in path.split("."))
+		{
+			if (value == null) return null;
+			value = Reflect.getProperty(value, part);
+		}
+		return value;
+	}
+
+	static function setPath(root:Dynamic, path:String, value:Dynamic):Dynamic
+	{
+		if (root == null || path == null) return null;
+		var parts = path.split(".");
+		var target:Dynamic = root;
+		for (i in 0...(parts.length - 1))
+		{
+			target = Reflect.getProperty(target, parts[i]);
+			if (target == null) return null;
+		}
+		Reflect.setProperty(target, parts[parts.length - 1], value);
+		return value;
+	}
+
 	/** Executes Lua source synchronously after initialize() has completed. */
 	public static function execute(source:String):Dynamic
 	{
